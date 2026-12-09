@@ -1,0 +1,21 @@
+# Python
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+
+# 环境变量
+.env
+
+# 前端
+frontend/node_modules/
+frontend/dist/
+frontend/.env.local
+
+# IDE / 系统
+.idea/
+.DS_Store
+*.log
+
+# 本地 npm 缓存（安装依赖时使用）
+frontend/.npm-cache/

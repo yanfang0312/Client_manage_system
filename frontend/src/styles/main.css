@@ -1,0 +1,133 @@
+:root {
+  --cms-primary: #1d4ed8;
+  --cms-primary-deep: #1e3a8a;
+  --cms-gold: #c8a35a;
+  --cms-ink: #0f172a;
+  --cms-text: #1f2937;
+  --cms-muted: #64748b;
+  --cms-line: #e5e9f2;
+  --cms-bg: #f5f7fb;
+  --cms-card: #ffffff;
+
+  font-family:
+    'Inter', 'PingFang SC', 'Hiragino Sans GB', 'Microsoft YaHei', 'Noto Sans SC',
+    system-ui, -apple-system, 'Segoe UI', sans-serif;
+  line-height: 1.5;
+  font-weight: 400;
+  color: var(--cms-text);
+  background-color: var(--cms-bg);
+  font-synthesis: none;
+  text-rendering: optimizeLegibility;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+
+  /* Element Plus 主题色统一为品牌蓝 */
+  --el-color-primary: #1d4ed8;
+  --el-color-primary-light-3: #5480e6;
+  --el-color-primary-light-5: #8aa9ee;
+  --el-color-primary-light-7: #c0d2f6;
+  --el-color-primary-light-8: #d9e4fb;
+  --el-color-primary-light-9: #edf2fe;
+  --el-color-primary-dark-2: #1e3a8a;
+  --el-border-radius-base: 10px;
+  --el-font-family: inherit;
+}
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+html,
+body,
+#app {
+  min-height: 100%;
+}
+
+body {
+  margin: 0;
+  min-width: 320px;
+  background: var(--cms-bg);
+  color: var(--cms-text);
+}
+
+h1,
+h2,
+h3,
+h4,
+p,
+ul,
+ol {
+  margin: 0;
+}
+
+ul,
+ol {
+  padding: 0;
+  list-style: none;
+}
+
+a {
+  color: inherit;
+  text-decoration: none;
+}
+
+button {
+  font-family: inherit;
+}
+
+img,
+svg {
+  display: block;
+}
+
+::selection {
+  background: rgba(29, 78, 216, 0.18);
+  color: var(--cms-ink);
+}
+
+::-webkit-scrollbar {
+  width: 8px;
+  height: 8px;
+}
+
+::-webkit-scrollbar-thumb {
+  border-radius: 999px;
+  background: #cbd5e1;
+}
+
+::-webkit-scrollbar-thumb:hover {
+  background: #94a3b8;
+}
+
+::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+/* 路由切换动画 */
+.page-fade-enter-active,
+.page-fade-leave-active {
+  transition:
+    opacity 0.18s ease,
+    transform 0.18s ease;
+}
+
+.page-fade-enter-from {
+  opacity: 0;
+  transform: translateY(8px);
+}
+
+.page-fade-leave-to {
+  opacity: 0;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
+}
