@@ -6,6 +6,7 @@ from fastapi import Depends, HTTPException, status
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 
 from app.core.security import decode_access_token
+from app.db.query import fetch_one
 from app.models.user import User
 
 bearer_scheme = HTTPBearer(auto_error=False, description="Authorization: Bearer <token>")
@@ -30,9 +31,16 @@ async def get_current_user(
     if not isinstance(user_id, str) or not user_id:
         raise unauthorized
 
-    user = await User.get_or_none(id=user_id)
-    if user is None:
+    # SQL：SELECT * FROM user_password WHERE id = %s LIMIT 1
+    row = await fetch_one(
+        "SELECT * FROM user_password WHERE id = %s LIMIT 1",
+        [user_id],
+    )
+    if row is None:
         raise unauthorized
+
+    # 用查询结果构造 User 对象；不会触发 ORM 查询。
+    user = User(**row)
 
     if not user.is_active:
         raise HTTPException(

@@ -6,6 +6,26 @@
 from tortoise import fields, models
 
 
+# 等价 DDL（简化版；启动时由 app/db/schema.py 执行原生 CREATE TABLE）：
+# CREATE TABLE `client` (
+#   `id` int NOT NULL AUTO_INCREMENT,
+#   `client_no` varchar(30) NOT NULL,
+#   `name` varchar(50) NOT NULL,
+#   `gender` varchar(10) NOT NULL,
+#   `phone` varchar(20) DEFAULT NULL,
+#   `manager` varchar(50) NOT NULL,
+#   `risk_level` varchar(20) NOT NULL,
+#   `aum` decimal(14,2) NOT NULL,
+#   `products` longtext NOT NULL,
+#   `status` varchar(20) NOT NULL,
+#   `created_at` datetime(6) NOT NULL,
+#   `updated_at` datetime(6) NOT NULL,
+#   PRIMARY KEY (`id`),
+#   UNIQUE KEY `client_no` (`client_no`),
+#   KEY `idx_client_name` (`name`),
+#   KEY `idx_client_manager` (`manager`),
+#   KEY `idx_client_risk_level` (`risk_level`)
+# ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
 class Client(models.Model):
     id = fields.IntField(primary_key=True)
     client_no = fields.CharField(max_length=30, unique=True, index=True, description="客户编号")

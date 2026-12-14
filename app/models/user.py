@@ -10,6 +10,18 @@ from tortoise import fields, models
 from app.core.config import settings
 
 
+# 等价 DDL（对应 sql/init_mysql.sql）：
+# CREATE TABLE `user_password` (
+#   `id` varchar(64) NOT NULL,
+#   `user_name` varchar(50) NOT NULL,
+#   `user_password` varchar(50) NOT NULL,
+#   `create_time` datetime DEFAULT NULL,
+#   `creater` varchar(50) DEFAULT NULL,
+#   `modify_time` datetime DEFAULT NULL,
+#   `modify_persom` varchar(50) DEFAULT NULL,
+#   PRIMARY KEY (`id`),
+#   UNIQUE KEY `uk_user_password_user_name` (`user_name`)
+# ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
 class User(models.Model):
     id = fields.CharField(max_length=64, primary_key=True, description="主键 UUID")
     user_name = fields.CharField(max_length=50, unique=True, index=True, description="登录账号")

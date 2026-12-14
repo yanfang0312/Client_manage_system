@@ -33,7 +33,7 @@ class Settings(BaseSettings):
     ALGORITHM: str = "HS256"
     ACCESS_TOKEN_EXPIRE_MINUTES: int = 60 * 24
 
-    # 数据库（Tortoise ORM 连接串）
+    # 数据库连接串（Tortoise 负责建立连接）
     DATABASE_URL: str = (
         "mysql://user:00000000@127.0.0.1:3306/client_manage_system?charset=utf8mb4"
     )

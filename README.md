@@ -2,8 +2,9 @@
 
 一个面向银行客户经理的客户管理系统，参照 `Student_Manage_Project` 的分层与代码风格搭建，代码保持简单直白，方便阅读和二次修改。
 
-- 后端：FastAPI + Tortoise ORM + MySQL + JWT
+- 后端：FastAPI + 原生 SQL + MySQL + JWT（Tortoise 仅负责连接管理）
 - 前端：Vue 3 + Vite + Element Plus + Pinia + Vue Router
+- 数据访问：所有业务查询/写入均使用原生 SQL，见 `app/db/query.py`、`app/db/schema.py`
 - 当前已完成：**登录页**、登录鉴权、工作台、客户列表与详情、演示数据
 - 登录接口目前走本仓库的 `POST /api/v1/auth/login`，后续拿到正式接口后只需替换一处（见下文）
 
@@ -24,9 +25,11 @@ Client_manage_system/
 │   │   ├── responses.py          # { code, message, data } 统一响应
 │   │   └── security.py           # 密码哈希 + JWT
 │   ├── db/
-│   │   ├── session.py            # 数据库连接与建表
+│   │   ├── session.py            # 数据库连接与关闭
+│   │   ├── query.py              # 原生 SQL 执行工具
+│   │   ├── schema.py             # 原生建表 DDL
 │   │   └── seed.py               # 管理员、演示客户
-│   ├── models/                   # Tortoise 模型（user、client）
+│   ├── models/                   # 数据模型（字段参考/对象构造）
 │   ├── schemas/                  # Pydantic 请求/响应结构
 │   ├── services/
 │   │   └── auth_service.py       # 登录校验逻辑（换接口改这里）
@@ -239,3 +242,4 @@ Content-Type: application/json
 - 资产分析与图表
 - 操作日志、角色权限
 - 对接正式登录接口与真实客户数据
+

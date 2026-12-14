@@ -1,12 +1,16 @@
-"""首次启动时写入管理员与演示客户数据（幂等）。"""
+"""首次启动时写入管理员与演示客户数据（幂等）。
+
+【数据访问方式】
+这里不再使用 ORM 的 create / bulk_create / count，
+全部改成原生 INSERT / SELECT SQL。
+"""
 
 import logging
 import uuid
 
 from app.core.config import settings
 from app.core.security import hash_password
-from app.models.client import Client
-from app.models.user import User
+from app.db.query import execute, fetch_one
 
 logger = logging.getLogger("app.seed")
 
@@ -56,17 +60,53 @@ SAMPLE_CLIENTS: list[dict] = [
 
 
 async def seed_initial_data() -> None:
-    admin = await User.get_or_none(user_name=settings.DEFAULT_ADMIN_USERNAME)
+    # SQL：SELECT id FROM user_password WHERE user_name = %s LIMIT 1
+    admin = await fetch_one(
+        "SELECT id FROM user_password WHERE user_name = %s LIMIT 1",
+        [settings.DEFAULT_ADMIN_USERNAME],
+    )
     if admin is None:
-        await User.create(
-            id=uuid.uuid4().hex,
-            user_name=settings.DEFAULT_ADMIN_USERNAME,
-            user_password=hash_password(settings.DEFAULT_ADMIN_PASSWORD),
-            creater="system",
-            modify_persom="system",
+        # SQL：INSERT INTO user_password
+        #      (id, user_name, user_password, create_time, creater, modify_time, modify_persom)
+        #      VALUES (%s, %s, %s, NOW(6), %s, NOW(6), %s)
+        await execute(
+            "INSERT INTO user_password "
+            "(id, user_name, user_password, create_time, creater, modify_time, modify_persom) "
+            "VALUES (%s, %s, %s, NOW(6), %s, NOW(6), %s)",
+            [
+                uuid.uuid4().hex,
+                settings.DEFAULT_ADMIN_USERNAME,
+                hash_password(settings.DEFAULT_ADMIN_PASSWORD),
+                "system",
+                "system",
+            ],
         )
         logger.info("已创建默认管理员：%s", settings.DEFAULT_ADMIN_USERNAME)
 
-    if await Client.all().count() == 0:
-        await Client.bulk_create([Client(**item) for item in SAMPLE_CLIENTS])
+    # SQL：SELECT COUNT(*) AS total FROM client
+    count_row = await fetch_one("SELECT COUNT(*) AS total FROM client")
+    total = int(count_row["total"] or 0) if count_row else 0
+
+    if total == 0:
+        # 一条一条 INSERT，8 条演示数据足够用。
+        # SQL：INSERT INTO client
+        #      (client_no, name, gender, phone, manager, risk_level, aum, products, status, created_at, updated_at)
+        #      VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, NOW(6), NOW(6))
+        for item in SAMPLE_CLIENTS:
+            await execute(
+                "INSERT INTO client "
+                "(client_no, name, gender, phone, manager, risk_level, aum, products, status, created_at, updated_at) "
+                "VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, NOW(6), NOW(6))",
+                [
+                    item["client_no"],
+                    item["name"],
+                    item["gender"],
+                    item["phone"],
+                    item["manager"],
+                    item["risk_level"],
+                    item["aum"],
+                    item["products"],
+                    item["status"],
+                ],
+            )
         logger.info("已写入 %d 条演示客户数据", len(SAMPLE_CLIENTS))

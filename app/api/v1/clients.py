@@ -1,118 +1,249 @@
 """客户接口：列表、统计、客户经理选项、详情。
 
-【本文件四个接口】
+【这个文件是干什么的】
+前端“客户管理”页面需要看客户、搜索、翻页、看统计，
+这些操作最终都会变成 HTTP 请求，交给本文件的 4 个函数处理：
 - GET /clients            分页 + 搜索客户列表
 - GET /clients/stats      客户概览统计（含 AUM 总额）
 - GET /clients/managers   客户经理下拉选项
 - GET /clients/{id}       客户详情
+
+【数据访问方式】
+本文件不再使用 Tortoise ORM 的查询 API，
+所有 SELECT 都直接写原生 SQL，通过 app/db/query.py 执行。
+WHERE 条件里的值一律用 %s 占位符，由数据库驱动安全替换，避免 SQL 注入。
+
+【一次请求大概怎么走】
+前端 GET /api/v1/clients?page=1&page_size=10
+-> FastAPI 校验参数和登录 token
+-> 进入 list_clients()
+-> 拼出 SELECT ... FROM client，交给 MySQL 执行
+-> 把结果包装成统一 JSON 返回给前端
 """
 
+# APIRouter：创建本文件专属的“小路由表”，把函数登记成 URL 接口
+# HTTPException：主动返回 HTTP 错误，例如客户不存在时返回 404
+# Query：声明 URL 问号后面的查询参数，并设置默认值/范围校验
+# status：HTTP 状态码常量，例如 404、422，避免手写数字
 from fastapi import APIRouter, HTTPException, Query, status
-from tortoise.expressions import Q
 
+# CurrentUser：一个依赖类型。函数参数写它，FastAPI 会先校验 token、查出当前用户
 from app.api.deps import CurrentUser
+
+# ApiResponse：统一响应格式；ok(...)：快速构造 {code:0, message, data} 成功响应
 from app.core.responses import ApiResponse, ok
-from app.models.client import Client
+
+# 原生 SQL 工具：fetch_all 查多行，fetch_one 查一行
+from app.db.query import fetch_all, fetch_one
+
+# ClientOut：单个客户的返回结构；ClientPage：分页结构；ClientStats：统计结构
 from app.schemas.client import ClientOut, ClientPage, ClientStats
 
+# 创建本文件专属的路由表，下面所有 @router.get 都登记到它上面
 router = APIRouter()
 
-# AUM ≥ 100 万元视为高净值客户
+# 高净值客户门槛：AUM ≥ 100 万元（单位：元）
+# 单独定义成常量，以后想改门槛只改这一行
 VIP_AUM_THRESHOLD = 1_000_000
 
 
+# ============================================================
+# 接口 1：GET /api/v1/clients
+# 作用：分页查询客户列表，支持关键字搜索、客户经理和风险评级筛选。
+# 什么时候调用：打开“客户管理”页、点“查询”、翻页、改每页条数、点刷新。
+# 返回：{code, message, data: {items, total, page, page_size}}
+#
+# 最终 URL 怎么来的：
+#   main.py 的 /api/v1 + router.py 的 /clients + 这里的 "" = /api/v1/clients
+# ============================================================
 @router.get(
-    "",
-    response_model=ApiResponse[ClientPage],
-    summary="分页查询客户列表",
+    "",  # 空字符串：就用 /clients 这个路径本身，不再加子路径
+    response_model=ApiResponse[ClientPage],  # 告诉 FastAPI 成功时返回的数据结构
+    summary="分页查询客户列表",  # 只用于 /docs 文档里的标题
 )
 async def list_clients(
+    # current_user：必须登录。FastAPI 会先执行 deps.py 的校验，失败直接 401
     current_user: CurrentUser,
+    # page：页码，从 URL 的 ?page=1 来；默认第 1 页，必须 ≥ 1
     page: int = Query(default=1, ge=1, description="页码"),
+    # page_size：每页条数，从 ?page_size=10 来；默认 10，范围 1~100
     page_size: int = Query(default=10, ge=1, le=100, description="每页条数"),
+    # keyword：可选关键字，从 ?keyword=张 来；不传就是 None
     keyword: str | None = Query(default=None, description="客户编号 / 姓名 / 手机号关键字"),
+    # manager：可选客户经理筛选，从 ?manager=陈静 来；不传就是 None
     manager: str | None = Query(default=None, description="客户经理精确筛选"),
+    # risk_level：可选风险评级筛选，从 ?risk_level=稳健型 来；不传就是 None
     risk_level: str | None = Query(default=None, description="风险评级精确筛选"),
 ) -> ApiResponse[ClientPage]:
-    # 先构造查询，这时还没有真正访问数据库
-    query = Client.all()
+    # 1. 准备 WHERE 条件和参数。
+    #    where 里只放 SQL 片段（固定字符串），params 里放用户传入的值。
+    #    先放一个 1=1，后面统一用 AND 追加，避免判断“这是不是第一个条件”。
+    where = ["1=1"]
+    params: list = []
 
+    # 2. 关键字：客户编号、姓名、手机号任意一项包含关键字即可（OR）。
+    #    %s 是占位符，%text% 作为参数传入，驱动会自动加引号并转义。
     if keyword and keyword.strip():
-        text = keyword.strip()
-        # 客户编号、姓名、手机号任意一项包含关键字即可（OR）
-        query = query.filter(
-            Q(client_no__icontains=text)
-            | Q(name__icontains=text)
-            | Q(phone__icontains=text)
-        )
+        text = f"%{keyword.strip()}%"
+        where.append("(client_no LIKE %s OR name LIKE %s OR phone LIKE %s)")
+        params.extend([text, text, text])
 
+    # 3. 客户经理：精确匹配，追加 AND manager = %s
     if manager and manager.strip():
-        query = query.filter(manager=manager.strip())
+        where.append("manager = %s")
+        params.append(manager.strip())
 
+    # 4. 风险评级：精确匹配，追加 AND risk_level = %s
     if risk_level and risk_level.strip():
-        query = query.filter(risk_level=risk_level.strip())
+        where.append("risk_level = %s")
+        params.append(risk_level.strip())
 
-    total = await query.count()
+    # 把所有条件用 AND 拼成一段 SQL，例如：
+    # 1=1 AND (client_no LIKE %s OR ...) AND manager = %s
+    where_sql = " AND ".join(where)
 
-    # 按 AUM 从高到低排列，方便优先看到高净值客户
-    items = (
-        await query.order_by("-aum")
-        .offset((page - 1) * page_size)
-        .limit(page_size)
+    # 5. 先查总条数，给前端分页组件算总页数。
+    # 等价 SQL：SELECT COUNT(*) AS total FROM client WHERE ...
+    count_row = await fetch_one(
+        f"SELECT COUNT(*) AS total FROM client WHERE {where_sql}",
+        params,
+    )
+    total = int(count_row["total"] or 0) if count_row else 0
+
+    # 6. 再查当前页的具体数据。
+    #    ORDER BY aum DESC：按 AUM 从高到低
+    #    LIMIT %s OFFSET %s：每页多少条、跳过前面多少条
+    # 等价 SQL：
+    # SELECT * FROM client
+    # WHERE ...
+    # ORDER BY aum DESC
+    # LIMIT page_size OFFSET (page - 1) * page_size
+    item_rows = await fetch_all(
+        "SELECT * FROM client "
+        f"WHERE {where_sql} "
+        "ORDER BY aum DESC LIMIT %s OFFSET %s",
+        [*params, page_size, (page - 1) * page_size],
     )
 
+    # 7. 把数据库返回的 dict 转成前端需要的分页结构。
+    #    ClientOut.model_validate(row)：从 dict 中挑出安全字段。
+    #    ClientPage：把 items/total/page/page_size 打包在一起。
     data = ClientPage(
-        items=[ClientOut.model_validate(item) for item in items],
+        items=[ClientOut.model_validate(row) for row in item_rows],
         total=total,
         page=page,
         page_size=page_size,
     )
+
+    # 8. 用统一格式返回：{code:0, message:"操作成功", data:{...}}
     return ok(data)
 
 
+# ============================================================
+# 接口 2：GET /api/v1/clients/stats
+# 作用：给工作台/统计卡片提供数据——客户总数、AUM 总额、
+#       客户经理人数、高净值客户数。
+#
+# 注意：/stats 是固定路径，必须写在 /{client_id} 前面。
+# 否则 FastAPI 会把 "stats" 当成客户 id，转 int 失败，返回 422。
+# ============================================================
 @router.get(
     "/stats",
     response_model=ApiResponse[ClientStats],
     summary="客户概览统计",
 )
 async def client_stats(current_user: CurrentUser) -> ApiResponse[ClientStats]:
-    total = await Client.all().count()
-    # 当前 Tortoise 版本没有 QuerySet.sum，直接取出 AUM 在 Python 里求和。
-    # 客户量很大时可改为 SQL 聚合或单独的统计表。
-    aum_values = await Client.all().values_list("aum", flat=True)
-    total_aum = sum(float(value or 0) for value in aum_values)
-    # 先取出全部经理名，再在 Python 里用 set 去重，避免 DISTINCT 与默认排序冲突
-    manager_names = await Client.all().values_list("manager", flat=True)
-    vip_count = await Client.filter(aum__gte=VIP_AUM_THRESHOLD).count()
+    # 1. 客户总数
+    # SQL：SELECT COUNT(*) AS total FROM client
+    total_row = await fetch_one("SELECT COUNT(*) AS total FROM client")
+    total = int(total_row["total"] or 0) if total_row else 0
 
+    # 2. AUM 总额
+    # SQL：SELECT COALESCE(SUM(aum), 0) AS total_aum FROM client
+    # COALESCE 防止表里没有记录时 SUM 返回 NULL。
+    aum_row = await fetch_one(
+        "SELECT COALESCE(SUM(aum), 0) AS total_aum FROM client"
+    )
+    total_aum = float(aum_row["total_aum"] or 0) if aum_row else 0.0
+
+    # 3. 客户经理人数
+    # SQL：SELECT COUNT(DISTINCT manager) AS manager_count
+    #      FROM client WHERE manager IS NOT NULL AND manager <> ''
+    manager_row = await fetch_one(
+        "SELECT COUNT(DISTINCT manager) AS manager_count "
+        "FROM client WHERE manager IS NOT NULL AND manager <> ''"
+    )
+    manager_count = int(manager_row["manager_count"] or 0) if manager_row else 0
+
+    # 4. 高净值客户数（AUM ≥ 100 万）
+    # SQL：SELECT COUNT(*) AS vip_count FROM client WHERE aum >= %s
+    # %s 的值由第二个参数传入，不要自己拼字符串。
+    vip_row = await fetch_one(
+        "SELECT COUNT(*) AS vip_count FROM client WHERE aum >= %s",
+        [VIP_AUM_THRESHOLD],
+    )
+    vip_count = int(vip_row["vip_count"] or 0) if vip_row else 0
+
+    # 5. 组装统计结果
     data = ClientStats(
         total=total,
-        total_aum=round(total_aum, 2),
-        manager_count=len({name for name in manager_names if name}),
+        total_aum=round(total_aum, 2),  # 金额保留两位小数
+        manager_count=manager_count,
         vip_count=vip_count,
     )
     return ok(data)
 
 
+# ============================================================
+# 接口 3：GET /api/v1/clients/managers
+# 作用：给前端“客户经理”下拉框提供选项列表。
+# 同样必须写在 /{client_id} 前面，否则 "managers" 会被当成客户 id。
+# ============================================================
 @router.get(
     "/managers",
     response_model=ApiResponse[list[str]],
     summary="客户经理选项",
 )
 async def list_managers(current_user: CurrentUser) -> ApiResponse[list[str]]:
-    manager_names = await Client.all().values_list("manager", flat=True)
-    return ok(sorted({name for name in manager_names if name}))
+    # SQL：SELECT DISTINCT manager FROM client
+    #      WHERE manager IS NOT NULL AND manager <> ''
+    #      ORDER BY manager
+    # DISTINCT 去重；ORDER BY 让下拉框顺序稳定。
+    rows = await fetch_all(
+        "SELECT DISTINCT manager FROM client "
+        "WHERE manager IS NOT NULL AND manager <> '' "
+        "ORDER BY manager"
+    )
+
+    # rows 是 [{"manager": "周航"}, ...]，取出每一行的 manager 组成列表。
+    return ok([row["manager"] for row in rows])
 
 
-# 注意：/stats、/managers 是固定路径，必须写在 /{client_id} 前面，
-# 否则 FastAPI 会把 "stats" 当成客户 id，导致 422。
+# ============================================================
+# 接口 4：GET /api/v1/clients/{client_id}
+# 作用：根据客户 id 查询单个客户详情。
+# 例子：GET /api/v1/clients/3，client_id 就是 3。
+#
+# 注意：这条路由必须放在 /stats、/managers 后面。
+# 因为 FastAPI 按声明顺序匹配，先声明 /{client_id} 会“抢走” stats/managers。
+# ============================================================
 @router.get(
-    "/{client_id}",
+    "/{client_id}",  # {client_id} 是路径参数，会从 URL 路径里取值
     response_model=ApiResponse[ClientOut],
     summary="查询客户详情",
 )
 async def get_client(client_id: int, current_user: CurrentUser) -> ApiResponse[ClientOut]:
-    client = await Client.get_or_none(id=client_id)
-    if client is None:
+    # client_id: int 表示 FastAPI 会自动把 URL 里的字符串转成整数。
+    # 如果访问 /clients/abc，转不成 int，会自动返回 422。
+    # SQL：SELECT * FROM client WHERE id = %s LIMIT 1
+    row = await fetch_one(
+        "SELECT * FROM client WHERE id = %s LIMIT 1",
+        [client_id],
+    )
+
+    # 查不到就返回 404，而不是返回 null 让前端猜。
+    if row is None:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="客户不存在")
-    return ok(ClientOut.model_validate(client))
+
+    # 查到就转成 ClientOut（只含安全字段），再用统一格式返回。
+    return ok(ClientOut.model_validate(row))

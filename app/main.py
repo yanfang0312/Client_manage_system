@@ -20,9 +20,11 @@ logger = logging.getLogger("app")
 
 @asynccontextmanager
 async def lifespan(app: FastAPI):
+    # 启动时连接 MySQL、自动建表并写入演示数据
     await init_db()
     logger.info("%s 启动成功，接口文档：/docs", settings.APP_NAME)
     yield
+    # 关闭时断开 MySQL 连接
     await close_db()
 
 
