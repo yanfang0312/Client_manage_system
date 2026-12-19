@@ -14,7 +14,8 @@ from app.db.query import execute, fetch_one
 
 logger = logging.getLogger("app.seed")
 
-# 演示客户：客户编号、姓名、客户经理、风险评级、AUM（元）、持有产品
+# 空库首次启动时写入的演示客户；改这里只影响新库
+# 字段：客户编号、姓名、客户经理、风险评级、AUM（元）、持有产品
 SAMPLE_CLIENTS: list[dict] = [
     {
         "client_no": "C20260001", "name": "张建国", "gender": "男", "phone": "13800001001",
@@ -23,7 +24,7 @@ SAMPLE_CLIENTS: list[dict] = [
     },
     {
         "client_no": "C20260002", "name": "李婉清", "gender": "女", "phone": "13800001002",
-        "manager": "王磊", "risk_level": "进取型", "aum": 3_650_000,
+        "manager": "王磊", "risk_level": "进取型", "aum": 10_650_000,
         "products": "混合基金,股票型基金,私募股权", "status": "正常",
     },
     {
@@ -48,7 +49,7 @@ SAMPLE_CLIENTS: list[dict] = [
     },
     {
         "client_no": "C20260007", "name": "孙国栋", "gender": "男", "phone": "13800001007",
-        "manager": "赵敏", "risk_level": "进取型", "aum": 5_820_000,
+        "manager": "赵敏", "risk_level": "进取型", "aum": 12_580_000,
         "products": "私募股权,海外基金,股票型基金", "status": "正常",
     },
     {
@@ -60,11 +61,13 @@ SAMPLE_CLIENTS: list[dict] = [
 
 
 async def seed_initial_data() -> None:
+    # 幂等：管理员已存在就不重复建；客户表非空就不再插入演示数据
     # SQL：SELECT id FROM user_password WHERE user_name = %s LIMIT 1
     admin = await fetch_one(
         "SELECT id FROM user_password WHERE user_name = %s LIMIT 1",
         [settings.DEFAULT_ADMIN_USERNAME],
     )
+    # 默认管理员不存在时才创建
     if admin is None:
         # SQL：INSERT INTO user_password
         #      (id, user_name, user_password, create_time, creater, modify_time, modify_persom)
@@ -87,6 +90,7 @@ async def seed_initial_data() -> None:
     count_row = await fetch_one("SELECT COUNT(*) AS total FROM client")
     total = int(count_row["total"] or 0) if count_row else 0
 
+    # 只有 client 表为空才写入演示客户
     if total == 0:
         # 一条一条 INSERT，8 条演示数据足够用。
         # SQL：INSERT INTO client

@@ -1,14 +1,16 @@
 <script setup>
 import { onMounted, reactive, ref } from 'vue'
+import { ElMessage } from 'element-plus'
 import {
   Close,
   Phone,
+  Plus,
   Refresh,
   Search,
   Wallet,
 } from '@element-plus/icons-vue'
 
-import { fetchClients, fetchManagers } from '@/api/client'
+import { createClient, fetchClients, fetchManagers } from '@/api/client'
 import {
   RISK_LEVELS,
   formatAum,
@@ -30,6 +32,43 @@ const filters = reactive({ manager: '', risk_level: '' })
 
 const drawerVisible = ref(false)
 const selectedClient = ref(null)
+
+const createVisible = ref(false)
+const createFormRef = ref(null)
+const creating = ref(false)
+
+const createForm = reactive({
+  client_no: '',
+  name: '',
+  gender: '男',
+  phone: '',
+  manager: '',
+  risk_level: '稳健型',
+  aum: 0,
+  products: '',
+  status: '正常',
+})
+
+const createRules = {
+  client_no: [
+    { required: true, message: '请输入客户编号', trigger: 'blur' },
+    { max: 30, message: '客户编号最多 30 个字符', trigger: 'blur' },
+  ],
+  name: [
+    { required: true, message: '请输入客户姓名', trigger: 'blur' },
+    { max: 50, message: '客户姓名最多 50 个字符', trigger: 'blur' },
+  ],
+  manager: [
+    { required: true, message: '请选择或输入客户经理', trigger: 'change' },
+    { max: 50, message: '客户经理最多 50 个字符', trigger: 'change' },
+  ],
+  phone: [
+    { max: 20, message: '手机号最多 20 个字符', trigger: 'blur' },
+  ],
+  products: [
+    { max: 2000, message: '持有产品最多 2000 个字符', trigger: 'blur' },
+  ],
+}
 
 const toneList = ['blue', 'indigo', 'green', 'amber']
 
@@ -108,6 +147,62 @@ function openDetail(client) {
   drawerVisible.value = true
 }
 
+function openCreate() {
+  createVisible.value = true
+}
+
+function resetCreateForm() {
+  Object.assign(createForm, {
+    client_no: '',
+    name: '',
+    gender: '男',
+    phone: '',
+    manager: '',
+    risk_level: '稳健型',
+    aum: 0,
+    products: '',
+    status: '正常',
+  })
+  createFormRef.value?.clearValidate()
+}
+
+async function submitCreate() {
+  if (creating.value) return
+
+  const valid = await createFormRef.value?.validate().catch(() => false)
+  if (!valid) return
+
+  creating.value = true
+  try {
+    await createClient({
+      client_no: createForm.client_no.trim(),
+      name: createForm.name.trim(),
+      gender: createForm.gender,
+      phone: String(createForm.phone || '').trim() || null,
+      manager: String(createForm.manager || '').trim(),
+      risk_level: createForm.risk_level,
+      aum: Number(createForm.aum) || 0,
+      products: String(createForm.products || '').trim(),
+      status: createForm.status,
+    })
+
+    ElMessage.success('新增客户成功')
+    createVisible.value = false
+
+    // 清空筛选、回到第一页，保证刚新增的客户能看到
+    keywordInput.value = ''
+    filters.manager = ''
+    filters.risk_level = ''
+    page.value = 1
+
+    await Promise.all([loadClients(), loadManagers()])
+  } catch {
+    // 错误提示由 axios 拦截器统一处理，弹窗保持打开
+  } finally {
+    creating.value = false
+  }
+}
+
 onMounted(() => {
   loadClients()
   loadManagers()
@@ -123,6 +218,7 @@ onMounted(() => {
         <p>统一维护客户档案、风险评级与资产配置信息。</p>
       </div>
       <div class="page-head__meta">
+        <el-button type="primary" :icon="Plus" @click="openCreate">新增客户</el-button>
         <span class="count-pill"><strong>{{ total }}</strong> 位客户</span>
         <el-button class="refresh-btn" :icon="Refresh" circle aria-label="刷新列表" @click="loadClients" />
       </div>
@@ -261,6 +357,138 @@ onMounted(() => {
       </footer>
     </section>
 
+    <el-dialog
+      v-model="createVisible"
+      class="create-dialog"
+      title="新增客户"
+      width="620px"
+      :close-on-click-modal="false"
+      append-to-body
+      @closed="resetCreateForm"
+    >
+      <el-form
+        ref="createFormRef"
+        class="create-form"
+        :model="createForm"
+        :rules="createRules"
+        label-width="100px"
+      >
+        <el-row :gutter="16">
+          <el-col :span="12">
+            <el-form-item label="客户编号" prop="client_no">
+              <el-input
+                v-model="createForm.client_no"
+                placeholder="如 C20260009"
+                maxlength="30"
+              />
+            </el-form-item>
+          </el-col>
+
+          <el-col :span="12">
+            <el-form-item label="客户姓名" prop="name">
+              <el-input
+                v-model="createForm.name"
+                placeholder="请输入姓名"
+                maxlength="50"
+              />
+            </el-form-item>
+          </el-col>
+
+          <el-col :span="12">
+            <el-form-item label="性别" prop="gender">
+              <el-select v-model="createForm.gender" class="create-select">
+                <el-option label="男" value="男" />
+                <el-option label="女" value="女" />
+              </el-select>
+            </el-form-item>
+          </el-col>
+
+          <el-col :span="12">
+            <el-form-item label="手机号" prop="phone">
+              <el-input
+                v-model="createForm.phone"
+                placeholder="选填"
+                maxlength="20"
+              />
+            </el-form-item>
+          </el-col>
+
+          <el-col :span="12">
+            <el-form-item label="客户经理" prop="manager">
+              <el-select
+                v-model="createForm.manager"
+                class="create-select"
+                filterable
+                allow-create
+                default-first-option
+                placeholder="选择或输入客户经理"
+              >
+                <el-option
+                  v-for="name in managers"
+                  :key="name"
+                  :label="name"
+                  :value="name"
+                />
+              </el-select>
+            </el-form-item>
+          </el-col>
+
+          <el-col :span="12">
+            <el-form-item label="风险评级" prop="risk_level">
+              <el-select v-model="createForm.risk_level" class="create-select">
+                <el-option
+                  v-for="level in RISK_LEVELS"
+                  :key="level"
+                  :label="level"
+                  :value="level"
+                />
+              </el-select>
+            </el-form-item>
+          </el-col>
+
+          <el-col :span="12">
+            <el-form-item label="AUM 资产" prop="aum">
+              <el-input-number
+                v-model="createForm.aum"
+                class="create-aum"
+                :min="0"
+                :precision="2"
+                :step="10000"
+                controls-position="right"
+                placeholder="单位：元"
+              />
+            </el-form-item>
+          </el-col>
+
+          <el-col :span="12">
+            <el-form-item label="客户状态" prop="status">
+              <el-select v-model="createForm.status" class="create-select">
+                <el-option label="正常" value="正常" />
+                <el-option label="待跟进" value="待跟进" />
+              </el-select>
+            </el-form-item>
+          </el-col>
+
+          <el-col :span="24">
+            <el-form-item label="持有产品" prop="products">
+              <el-input
+                v-model="createForm.products"
+                placeholder="多个产品用英文逗号分隔，如：稳健理财A,债券基金"
+                maxlength="2000"
+              />
+            </el-form-item>
+          </el-col>
+        </el-row>
+      </el-form>
+
+      <template #footer>
+        <el-button @click="createVisible = false">取消</el-button>
+        <el-button type="primary" :loading="creating" @click="submitCreate">
+          保存
+        </el-button>
+      </template>
+    </el-dialog>
+
     <el-drawer
       v-model="drawerVisible"
       class="client-drawer"
@@ -385,6 +613,19 @@ onMounted(() => {
   flex: none;
   align-items: center;
   gap: 10px;
+}
+
+.create-form :deep(.el-form-item) {
+  margin-bottom: 16px;
+}
+
+.create-form :deep(.el-select),
+.create-form :deep(.el-input-number) {
+  width: 100%;
+}
+
+:global(.create-dialog) {
+  max-width: 92vw;
 }
 
 .count-pill {

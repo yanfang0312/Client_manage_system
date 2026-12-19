@@ -21,11 +21,12 @@ from tortoise import fields, models
 #   `created_at` datetime(6) NOT NULL,
 #   `updated_at` datetime(6) NOT NULL,
 #   PRIMARY KEY (`id`),
-#   UNIQUE KEY `client_no` (`client_no`),
+#   UNIQUE KEY `client_no` (`client_no`), 
 #   KEY `idx_client_name` (`name`),
 #   KEY `idx_client_manager` (`manager`),
 #   KEY `idx_client_risk_level` (`risk_level`)
 # ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+# ORM 模型：字段与 client 表对应；业务查询使用原生 SQL
 class Client(models.Model):
     id = fields.IntField(primary_key=True)
     client_no = fields.CharField(max_length=30, unique=True, index=True, description="客户编号")
@@ -45,8 +46,11 @@ class Client(models.Model):
     updated_at = fields.DatetimeField(auto_now=True)
 
     class Meta:
+        # 指定对应数据库表名
         table = "client"
+        # 默认排序：AUM 从高到低
         ordering = ["-aum"]
 
+    # 打印对象时方便调试
     def __str__(self) -> str:
         return f"Client(id={self.id}, client_no={self.client_no!r})"

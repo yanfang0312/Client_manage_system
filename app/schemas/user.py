@@ -3,7 +3,9 @@
 from pydantic import BaseModel, ConfigDict
 
 
+# 返回给前端的用户信息（不包含密码）
 class UserOut(BaseModel):
+    # 允许从 User 对象读取属性
     model_config = ConfigDict(from_attributes=True)
 
     id: str

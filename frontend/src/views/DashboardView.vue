@@ -75,7 +75,7 @@ const statCards = computed(() => [
     unit: '人',
     icon: Medal,
     tone: 'amber',
-    hint: 'AUM ≥ 100 万',
+    hint: 'AUM ≥ 1000 万',
   },
 ])
 

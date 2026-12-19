@@ -6,6 +6,7 @@ from pathlib import Path
 from dotenv import load_dotenv
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
+# 项目根目录（config.py 在 app/core 下，往上三层）
 BASE_DIR = Path(__file__).resolve().parent.parent.parent
 
 # 先加载项目自己的 .env，并覆盖系统里可能残留的同名变量。
@@ -14,7 +15,9 @@ BASE_DIR = Path(__file__).resolve().parent.parent.parent
 load_dotenv(BASE_DIR / ".env", override=True)
 
 
+# 配置类：字段名和 .env 的键一一对应，值会自动转成这里的类型
 class Settings(BaseSettings):
+    # 指定 .env 路径、编码和大小写规则
     model_config = SettingsConfigDict(
         env_file=str(BASE_DIR / ".env"),
         env_file_encoding="utf-8",
@@ -45,14 +48,17 @@ class Settings(BaseSettings):
     DEFAULT_ADMIN_USERNAME: str = "admin"
     DEFAULT_ADMIN_PASSWORD: str = "123456"
 
+    # 把逗号分隔的跨域地址转成列表，供 CORSMiddleware 使用
     @property
     def cors_origin_list(self) -> list[str]:
         return [origin.strip() for origin in self.CORS_ORIGINS.split(",") if origin.strip()]
 
 
+# 缓存配置对象，避免每次请求都重新读取 .env
 @lru_cache
 def get_settings() -> Settings:
     return Settings()
 
 
+# 全局唯一配置实例，其他模块直接 import settings 使用
 settings = get_settings()

@@ -11,6 +11,7 @@ from app.db.schema import CREATE_TABLE_STATEMENTS
 
 logger = logging.getLogger("app.db")
 
+# Tortoise 连接配置：数据库地址、模型位置、时区
 TORTOISE_ORM: dict = {
     "connections": {"default": settings.DATABASE_URL},
     "apps": {
@@ -29,6 +30,7 @@ async def init_db() -> None:
     # 等价操作：使用 .env 里的 DATABASE_URL 连接 MySQL
     # FastAPI 的 lifespan 与请求处理可能运行在不同任务中，
     # Tortoise 1.x 需要开启 global fallback 才能跨任务访问同一上下文。
+    # 建立 MySQL 连接，并注册 app.models 里的模型
     await Tortoise.init(config=TORTOISE_ORM, _enable_global_fallback=True)
 
     # 建表也改为原生 SQL：CREATE TABLE IF NOT EXISTS ...

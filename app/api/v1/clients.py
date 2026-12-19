@@ -1,12 +1,13 @@
-"""客户接口：列表、统计、客户经理选项、详情。
+"""客户接口：列表、新增、统计、客户经理选项、详情。
 
 【这个文件是干什么的】
-前端“客户管理”页面需要看客户、搜索、翻页、看统计，
-这些操作最终都会变成 HTTP 请求，交给本文件的 4 个函数处理：
-- GET /clients            分页 + 搜索客户列表
-- GET /clients/stats      客户概览统计（含 AUM 总额）
-- GET /clients/managers   客户经理下拉选项
-- GET /clients/{id}       客户详情
+前端“客户管理”页面需要看客户、搜索、翻页、看统计、新增客户，
+这些操作最终都会变成 HTTP 请求，交给本文件的 5 个函数处理：
+- GET  /clients            分页 + 搜索客户列表
+- POST /clients            新增客户
+- GET  /clients/stats      客户概览统计（含 AUM 总额）
+- GET  /clients/managers   客户经理下拉选项
+- GET  /clients/{id}       客户详情
 
 【数据访问方式】
 本文件不再使用 Tortoise ORM 的查询 API，
@@ -33,18 +34,19 @@ from app.api.deps import CurrentUser
 # ApiResponse：统一响应格式；ok(...)：快速构造 {code:0, message, data} 成功响应
 from app.core.responses import ApiResponse, ok
 
-# 原生 SQL 工具：fetch_all 查多行，fetch_one 查一行
-from app.db.query import fetch_all, fetch_one
+# 原生 SQL 工具：fetch_all 查多行，fetch_one 查一行，execute 执行写入
+from app.db.query import execute, fetch_all, fetch_one
 
+# ClientCreate：新增客户的数据结构
 # ClientOut：单个客户的返回结构；ClientPage：分页结构；ClientStats：统计结构
-from app.schemas.client import ClientOut, ClientPage, ClientStats
+from app.schemas.client import ClientCreate, ClientOut, ClientPage, ClientStats
 
-# 创建本文件专属的路由表，下面所有 @router.get 都登记到它上面
+# 创建本文件专属的路由表，下面所有 @router.get / @router.post 都登记到它上面
 router = APIRouter()
 
-# 高净值客户门槛：AUM ≥ 100 万元（单位：元）
+# 高净值客户门槛：AUM ≥ 1000 万元（单位：元）
 # 单独定义成常量，以后想改门槛只改这一行
-VIP_AUM_THRESHOLD = 1_000_000
+VIP_AUM_THRESHOLD = 10_000_000
 
 
 # ============================================================
@@ -140,7 +142,59 @@ async def list_clients(
 
 
 # ============================================================
-# 接口 2：GET /api/v1/clients/stats
+# 接口 2：POST /api/v1/clients
+# 作用：新增一位客户，写入 MySQL 的 client 表。
+# 什么时候调用：前端客户管理页点“新增客户”保存后。
+# 请求体：ClientCreate（客户编号、姓名、经理、评级、AUM 等）
+# 返回：新增后的客户信息
+# ============================================================
+@router.post(
+    "",
+    response_model=ApiResponse[ClientOut],
+    status_code=status.HTTP_201_CREATED,
+    summary="新增客户",
+)
+async def create_client(payload: ClientCreate, current_user: CurrentUser) -> ApiResponse[ClientOut]:
+    # 1. 检查客户编号是否重复
+    existing = await fetch_one(
+        "SELECT id FROM client WHERE client_no = %s LIMIT 1",
+        [payload.client_no],
+    )
+    if existing is not None:
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT,
+            detail="客户编号已存在，请更换",
+        )
+
+    # 2. 插入客户
+    #    created_at / updated_at 由数据库 NOW(6) 生成
+    await execute(
+        "INSERT INTO client "
+        "(client_no, name, gender, phone, manager, risk_level, aum, products, status, created_at, updated_at) "
+        "VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, NOW(6), NOW(6))",
+        [
+            payload.client_no,
+            payload.name,
+            payload.gender,
+            payload.phone,
+            payload.manager,
+            payload.risk_level,
+            payload.aum,
+            payload.products,
+            payload.status,
+        ],
+    )
+
+    # 3. 查回刚插入的数据，按统一结构返回
+    row = await fetch_one(
+        "SELECT * FROM client WHERE client_no = %s LIMIT 1",
+        [payload.client_no],
+    )
+    return ok(ClientOut.model_validate(row), "新增客户成功")
+
+
+# ============================================================
+# 接口 3：GET /api/v1/clients/stats
 # 作用：给工作台/统计卡片提供数据——客户总数、AUM 总额、
 #       客户经理人数、高净值客户数。
 #
@@ -175,7 +229,7 @@ async def client_stats(current_user: CurrentUser) -> ApiResponse[ClientStats]:
     )
     manager_count = int(manager_row["manager_count"] or 0) if manager_row else 0
 
-    # 4. 高净值客户数（AUM ≥ 100 万）
+    # 4. 高净值客户数（AUM ≥ 1000 万）
     # SQL：SELECT COUNT(*) AS vip_count FROM client WHERE aum >= %s
     # %s 的值由第二个参数传入，不要自己拼字符串。
     vip_row = await fetch_one(
@@ -195,7 +249,7 @@ async def client_stats(current_user: CurrentUser) -> ApiResponse[ClientStats]:
 
 
 # ============================================================
-# 接口 3：GET /api/v1/clients/managers
+# 接口 4：GET /api/v1/clients/managers
 # 作用：给前端“客户经理”下拉框提供选项列表。
 # 同样必须写在 /{client_id} 前面，否则 "managers" 会被当成客户 id。
 # ============================================================
@@ -220,7 +274,7 @@ async def list_managers(current_user: CurrentUser) -> ApiResponse[list[str]]:
 
 
 # ============================================================
-# 接口 4：GET /api/v1/clients/{client_id}
+# 接口 5：GET /api/v1/clients/{client_id}
 # 作用：根据客户 id 查询单个客户详情。
 # 例子：GET /api/v1/clients/3，client_id 就是 3。
 #
