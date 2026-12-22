@@ -60,10 +60,17 @@ if __name__ == "__main__":
     import uvicorn
 
     os.chdir(PROJECT_ROOT)
+
+    # 调试模式下关闭 reload：
+    # reload 会再开子进程执行接口，PyCharm 的断点容易挂不上。
+    # PyCharm 调试时会注入 pydevd，此时 sys.gettrace() 通常也不为 None。
+    debugging = sys.gettrace() is not None or "pydevd" in sys.modules
+    reload_enabled = not debugging and os.environ.get("CMS_RELOAD", "1") != "0"
+
     uvicorn.run(
         "main:app",
         host="127.0.0.1",
         port=8000,
-        reload=True,
-        reload_dirs=[str(PROJECT_ROOT / "app")],
+        reload=reload_enabled,
+        reload_dirs=[str(PROJECT_ROOT / "app")] if reload_enabled else None,
     )

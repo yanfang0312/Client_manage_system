@@ -19,6 +19,19 @@ class ClientCreate(BaseModel):
     status: str = Field(default="正常", max_length=20, description="客户状态")
 
 
+# 修改客户时前端提交的字段；id 和创建时间由数据库生成
+class ClientModify(BaseModel):
+    """修改客户时，前端提交的数据。"""
+    name: str = Field(min_length=1, max_length=50, description="客户姓名")
+    gender: str = Field(default="男", max_length=10, description="性别")
+    phone: str | None = Field(default=None, max_length=20, description="手机号")
+    manager: str = Field(min_length=1, max_length=50, description="客户经理")
+    risk_level: str = Field(default="稳健型", max_length=20, description="风险评级")
+    aum: float = Field(default=0, ge=0, description="AUM 资产（元）")
+    products: str = Field(default="", max_length=2000, description="持有金融产品，英文逗号分隔")
+    status: str = Field(default="正常", max_length=20, description="客户状态")
+
+
 # 返回给前端的单个客户信息（不包含敏感字段）
 class ClientOut(BaseModel):
     # 允许从 ORM 对象/字典读取字段

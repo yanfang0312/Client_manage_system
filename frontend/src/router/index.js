@@ -29,9 +29,15 @@ const routes = [
         meta: { title: '客户管理', icon: 'User' },
       },
       {
+        path: 'clients/:id/edit',
+        name: 'ClientEdit',
+        component: () => import('@/views/client/ClientEditView.vue'),
+        meta: { title: '修改客户', activeMenu: '/clients' },
+      },
+      {
         path: 'products',
         name: 'Products',
-        component: () => import('@/views/ComingSoonView.vue'),
+        component: () => import('@/views/product/ProductListView.vue'),
         meta: { title: '产品管理', icon: 'Wallet' },
       },
       {

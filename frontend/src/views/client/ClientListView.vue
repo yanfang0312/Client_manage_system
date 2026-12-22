@@ -1,6 +1,7 @@
 <script setup>
 import { onMounted, reactive, ref } from 'vue'
-import { ElMessage } from 'element-plus'
+import { useRouter } from 'vue-router'
+import { ElMessage, ElMessageBox } from 'element-plus'
 import {
   Close,
   Phone,
@@ -10,7 +11,13 @@ import {
   Wallet,
 } from '@element-plus/icons-vue'
 
-import { createClient, fetchClients, fetchManagers } from '@/api/client'
+import {
+  createClient,
+  deleteClient,
+  fetchClients,
+  fetchClientDetail,
+  fetchManagers,
+} from '@/api/client'
 import {
   RISK_LEVELS,
   formatAum,
@@ -24,6 +31,7 @@ const clients = ref([])
 const total = ref(0)
 const loading = ref(false)
 const managers = ref([])
+const router = useRouter()
 
 const page = ref(1)
 const pageSize = ref(10)
@@ -32,6 +40,7 @@ const filters = reactive({ manager: '', risk_level: '' })
 
 const drawerVisible = ref(false)
 const selectedClient = ref(null)
+const detailLoading = ref(false)
 
 const createVisible = ref(false)
 const createFormRef = ref(null)
@@ -142,9 +151,60 @@ function handleSizeChange(value) {
   loadClients()
 }
 
-function openDetail(client) {
+async function openDetail(client) {
+  // 先用列表里的数据打开抽屉，避免界面空白
   selectedClient.value = client
   drawerVisible.value = true
+  detailLoading.value = true
+
+  try {
+    // 双击某一行时调用详情接口：GET /api/v1/clients/queryClient/{id}
+    selectedClient.value = await fetchClientDetail(client.id)
+  } catch {
+    // 错误提示由 axios 拦截器统一处理，失败时保留列表中的数据
+  } finally {
+    detailLoading.value = false
+  }
+}
+
+function goEdit(client) {
+  router.push({ name: 'ClientEdit', params: { id: client.id } })
+}
+
+async function handleDelete(client) {
+  try {
+    await ElMessageBox.confirm(
+      `确定删除客户「${client.name}」吗？删除后不可恢复。`,
+      '删除客户',
+      {
+        confirmButtonText: '删除',
+        cancelButtonText: '取消',
+        type: 'warning',
+      },
+    )
+  } catch {
+    // 用户取消
+    return
+  }
+
+  try {
+    await deleteClient(client.id)
+    ElMessage.success('删除客户成功')
+
+    // 如果删掉的是当前页最后一条，且不是第一页，就回到上一页
+    if (clients.value.length === 1 && page.value > 1) {
+      page.value -= 1
+    }
+
+    // 如果打开的抽屉正好是这条客户，就关闭抽屉
+    if (selectedClient.value?.id === client.id) {
+      drawerVisible.value = false
+    }
+
+    await Promise.all([loadClients(), loadManagers()])
+  } catch {
+    // 错误提示由 axios 拦截器统一处理
+  }
 }
 
 function openCreate() {
@@ -256,7 +316,7 @@ onMounted(() => {
       <div class="table-card__head">
         <div>
           <h2>客户名单</h2>
-          <p>点击任意一行可查看完整客户档案</p>
+          <p>双击任意一行可查看完整客户档案</p>
         </div>
         <span class="table-card__total">共 {{ total }} 条</span>
       </div>
@@ -266,7 +326,7 @@ onMounted(() => {
         :data="clients"
         class="client-table"
         row-key="id"
-        @row-click="openDetail"
+        @row-dblclick="openDetail"
       >
         <el-table-column label="客户" min-width="180">
           <template #default="{ row, $index }">
@@ -326,10 +386,13 @@ onMounted(() => {
           </template>
         </el-table-column>
 
-        <el-table-column label="操作" width="72" align="right">
+        <el-table-column label="操作" width="112" align="right">
           <template #default="{ row }">
-            <el-button link type="primary" class="detail-btn" @click.stop="openDetail(row)">
-              查看
+            <el-button link type="primary" class="edit-btn" @click.stop="goEdit(row)">
+              修改
+            </el-button>
+            <el-button link type="danger" class="delete-btn" @click.stop="handleDelete(row)">
+              删除
             </el-button>
           </template>
         </el-table-column>
@@ -496,7 +559,7 @@ onMounted(() => {
       :with-header="false"
       append-to-body
     >
-      <div v-if="selectedClient" class="profile">
+      <div v-if="selectedClient" v-loading="detailLoading" class="profile">
         <header class="profile__head">
           <span class="profile__eyebrow">CLIENT PROFILE</span>
           <el-button :icon="Close" circle text aria-label="关闭" @click="drawerVisible = false" />
@@ -884,7 +947,11 @@ onMounted(() => {
   border: none;
 }
 
-.detail-btn {
+.edit-btn {
+  font-size: 11px;
+}
+
+.delete-btn {
   font-size: 11px;
 }
 

@@ -81,7 +81,7 @@ const statCards = computed(() => [
 
 const quickActions = [
   { title: '客户管理', desc: '查看与维护客户档案', icon: User, tone: 'blue', path: '/clients' },
-  { title: '产品管理', desc: '金融产品与配置', icon: Wallet, tone: 'indigo', path: '' },
+  { title: '产品管理', desc: '金融产品与配置', icon: Wallet, tone: 'indigo', path: '/products' },
   { title: '资产分析', desc: 'AUM 结构与趋势', icon: TrendCharts, tone: 'green', path: '' },
   { title: '系统设置', desc: '账号、权限与参数', icon: Setting, tone: 'amber', path: '' },
 ]

@@ -46,7 +46,12 @@ Client_manage_system/
 │       └── views/
 │           ├── LoginView.vue     # ★ 登录页
 │           ├── DashboardView.vue # 工作台
-│           ├── client/ClientListView.vue
+│           ├── client/
+│           │   ├── ClientListView.vue
+│           │   └── ClientEditView.vue
+│           ├── product/
+│           │   ├── ProductListView.vue
+│           │   └── demoProducts.js
 │           ├── ComingSoonView.vue
 │           └── NotFoundView.vue
 ├── sql/
@@ -181,10 +186,13 @@ Content-Type: application/json
 | POST | `/api/v1/auth/login` | 账号密码登录 | 否 |
 | GET | `/api/v1/auth/me` | 当前登录用户 | 是 |
 | POST | `/api/v1/auth/logout` | 退出登录 | 是 |
-| GET | `/api/v1/clients` | 客户分页列表（支持搜索/筛选） | 是 |
-| GET | `/api/v1/clients/stats` | 客户数、AUM 总额等统计 | 是 |
-| GET | `/api/v1/clients/managers` | 客户经理下拉选项 | 是 |
-| GET | `/api/v1/clients/{id}` | 客户详情 | 是 |
+| GET | `/api/v1/clients/queryPage` | 客户分页列表（支持搜索/筛选） | 是 |
+| POST | `/api/v1/clients/createClient` | 新增客户 | 是 |
+| GET | `/api/v1/clients/queryStats` | 客户数、AUM 总额等统计 | 是 |
+| GET | `/api/v1/clients/queryManagers` | 客户经理下拉选项 | 是 |
+| GET | `/api/v1/clients/queryClient/{id}` | 客户详情 | 是 |
+| POST | `/api/v1/clients/modifyClient/{id}` | 修改客户 | 是 |
+| DELETE | `/api/v1/clients/deleteClient/{id}` | 删除客户 | 是 |
 
 客户列表查询参数：`page`、`page_size`、`keyword`（编号/姓名/手机号）、`manager`、`risk_level`。
 
@@ -214,7 +222,9 @@ Content-Type: application/json
 - `/login`：登录页（深蓝 + 金色银行风格），支持记住账号、错误提示、登录后回跳
 - `/dashboard`：工作台，展示客户数、AUM 总额、客户经理数、高净值客户数
 - `/clients`：客户列表，支持关键字搜索、客户经理/风险评级筛选、分页、详情抽屉
-- `/products`、`/analysis`：占位页，后续迭代
+- `/clients/:id/edit`：修改客户页面
+- `/products`：产品管理（前端演示数据，保存在浏览器本地，支持筛选、分页、详情、新增、修改、删除）
+- `/analysis`：占位页，后续迭代
 - 路由守卫：未登录访问业务页会跳转登录；令牌过期时自动清理并提示重新登录
 
 ## 八、常见问题
@@ -238,7 +248,7 @@ Content-Type: application/json
 ## 九、后续可以继续做
 
 - 客户新增 / 编辑 / 删除
-- 产品管理与客户持仓关联
+- 产品后端接口与客户持仓关联
 - 资产分析与图表
 - 操作日志、角色权限
 - 对接正式登录接口与真实客户数据

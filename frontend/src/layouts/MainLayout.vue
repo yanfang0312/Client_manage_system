@@ -35,7 +35,7 @@ const mobileOpen = ref(false)
 const mediaQuery = window.matchMedia('(max-width: 900px)')
 
 const isCollapsed = computed(() => !isMobile.value && collapsed.value)
-const activePath = computed(() => route.path)
+const activePath = computed(() => route.meta.activeMenu || route.path)
 
 const weekdayNames = ['星期日', '星期一', '星期二', '星期三', '星期四', '星期五', '星期六']
 const now = new Date()

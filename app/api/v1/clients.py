@@ -1,13 +1,15 @@
-"""客户接口：列表、新增、统计、客户经理选项、详情。
+"""客户接口：列表、新增、统计、客户经理选项、详情、删除、修改。
 
 【这个文件是干什么的】
-前端“客户管理”页面需要看客户、搜索、翻页、看统计、新增客户，
-这些操作最终都会变成 HTTP 请求，交给本文件的 5 个函数处理：
-- GET  /clients            分页 + 搜索客户列表
-- POST /clients            新增客户
-- GET  /clients/stats      客户概览统计（含 AUM 总额）
-- GET  /clients/managers   客户经理下拉选项
-- GET  /clients/{id}       客户详情
+前端“客户管理”页面需要看客户、搜索、翻页、看统计、新增、修改、删除客户，
+这些操作最终都会变成 HTTP 请求，交给本文件的 7 个函数处理：
+- GET    /clients/queryPage            分页 + 搜索客户列表
+- POST   /clients/createClient         新增客户
+- GET    /clients/queryStats           客户概览统计（含 AUM 总额）
+- GET    /clients/queryManagers        客户经理下拉选项
+- GET    /clients/queryClient/{id}     客户详情
+- DELETE /clients/deleteClient/{id}    删除客户
+- POST   /clients/modifyClient/{id}    修改客户
 
 【数据访问方式】
 本文件不再使用 Tortoise ORM 的查询 API，
@@ -15,7 +17,7 @@
 WHERE 条件里的值一律用 %s 占位符，由数据库驱动安全替换，避免 SQL 注入。
 
 【一次请求大概怎么走】
-前端 GET /api/v1/clients?page=1&page_size=10
+前端 GET /api/v1/clients/queryPage?page=1&page_size=10
 -> FastAPI 校验参数和登录 token
 -> 进入 list_clients()
 -> 拼出 SELECT ... FROM client，交给 MySQL 执行
@@ -50,19 +52,25 @@ VIP_AUM_THRESHOLD = 10_000_000
 
 
 # ============================================================
-# 接口 1：GET /api/v1/clients
+# 接口 1：GET /api/v1/clients/queryPage
 # 作用：分页查询客户列表，支持关键字搜索、客户经理和风险评级筛选。
 # 什么时候调用：打开“客户管理”页、点“查询”、翻页、改每页条数、点刷新。
 # 返回：{code, message, data: {items, total, page, page_size}}
 #
-# 最终 URL 怎么来的：
-#   main.py 的 /api/v1 + router.py 的 /clients + 这里的 "" = /api/v1/clients
+# 最终 URL：
+#   /api/v1 + /clients + /queryPage = /api/v1/clients/queryPage
+# 注：旧的 /clients 地址已停用，前端统一请求 /clients/queryPage。
 # ============================================================
 @router.get(
-    "",  # 空字符串：就用 /clients 这个路径本身，不再加子路径
-    response_model=ApiResponse[ClientPage],  # 告诉 FastAPI 成功时返回的数据结构
-    summary="分页查询客户列表",  # 只用于 /docs 文档里的标题
+    "/queryPage",  # 固定子路径：最终地址 /api/v1/clients/queryPage
+    response_model=ApiResponse[ClientPage],
+    summary="分页查询客户列表",
 )
+# @router.get(
+#     "",  # 空字符串：就用 /clients 这个路径本身，不再加子路径
+#     response_model=ApiResponse[ClientPage],  # 告诉 FastAPI 成功时返回的数据结构
+#     summary="分页查询客户列表",  # 只用于 /docs 文档里的标题
+# )
 async def list_clients(
     # current_user：必须登录。FastAPI 会先执行 deps.py 的校验，失败直接 401
     current_user: CurrentUser,
@@ -142,14 +150,14 @@ async def list_clients(
 
 
 # ============================================================
-# 接口 2：POST /api/v1/clients
+# 接口 2：POST /api/v1/clients/createClient
 # 作用：新增一位客户，写入 MySQL 的 client 表。
 # 什么时候调用：前端客户管理页点“新增客户”保存后。
 # 请求体：ClientCreate（客户编号、姓名、经理、评级、AUM 等）
 # 返回：新增后的客户信息
 # ============================================================
 @router.post(
-    "",
+    "/createClient",
     response_model=ApiResponse[ClientOut],
     status_code=status.HTTP_201_CREATED,
     summary="新增客户",
@@ -194,15 +202,12 @@ async def create_client(payload: ClientCreate, current_user: CurrentUser) -> Api
 
 
 # ============================================================
-# 接口 3：GET /api/v1/clients/stats
+# 接口 3：GET /api/v1/clients/queryStats
 # 作用：给工作台/统计卡片提供数据——客户总数、AUM 总额、
 #       客户经理人数、高净值客户数。
-#
-# 注意：/stats 是固定路径，必须写在 /{client_id} 前面。
-# 否则 FastAPI 会把 "stats" 当成客户 id，转 int 失败，返回 422。
 # ============================================================
 @router.get(
-    "/stats",
+    "/queryStats",
     response_model=ApiResponse[ClientStats],
     summary="客户概览统计",
 )
@@ -249,12 +254,11 @@ async def client_stats(current_user: CurrentUser) -> ApiResponse[ClientStats]:
 
 
 # ============================================================
-# 接口 4：GET /api/v1/clients/managers
+# 接口 4：GET /api/v1/clients/queryManagers
 # 作用：给前端“客户经理”下拉框提供选项列表。
-# 同样必须写在 /{client_id} 前面，否则 "managers" 会被当成客户 id。
 # ============================================================
 @router.get(
-    "/managers",
+    "/queryManagers",
     response_model=ApiResponse[list[str]],
     summary="客户经理选项",
 )
@@ -274,21 +278,18 @@ async def list_managers(current_user: CurrentUser) -> ApiResponse[list[str]]:
 
 
 # ============================================================
-# 接口 5：GET /api/v1/clients/{client_id}
+# 接口 5：GET /api/v1/clients/queryClient/{client_id}
 # 作用：根据客户 id 查询单个客户详情。
-# 例子：GET /api/v1/clients/3，client_id 就是 3。
-#
-# 注意：这条路由必须放在 /stats、/managers 后面。
-# 因为 FastAPI 按声明顺序匹配，先声明 /{client_id} 会“抢走” stats/managers。
+# 例子：GET /api/v1/clients/queryClient/3，client_id 就是 3。
 # ============================================================
 @router.get(
-    "/{client_id}",  # {client_id} 是路径参数，会从 URL 路径里取值
+    "/queryClient/{client_id}",  # {client_id} 是路径参数，会从 URL 路径里取值
     response_model=ApiResponse[ClientOut],
     summary="查询客户详情",
 )
 async def get_client(client_id: int, current_user: CurrentUser) -> ApiResponse[ClientOut]:
     # client_id: int 表示 FastAPI 会自动把 URL 里的字符串转成整数。
-    # 如果访问 /clients/abc，转不成 int，会自动返回 422。
+    # 如果访问 /clients/queryClient/abc，转不成 int，会自动返回 422。
     # SQL：SELECT * FROM client WHERE id = %s LIMIT 1
     row = await fetch_one(
         "SELECT * FROM client WHERE id = %s LIMIT 1",
@@ -301,3 +302,111 @@ async def get_client(client_id: int, current_user: CurrentUser) -> ApiResponse[C
 
     # 查到就转成 ClientOut（只含安全字段），再用统一格式返回。
     return ok(ClientOut.model_validate(row))
+
+
+
+# ============================================================
+# 接口 6：DELETE /api/v1/clients/deleteClient/{client_id}
+# 作用：按客户 id 删除客户。
+# 什么时候调用：前端客户管理页点“删除”并确认后。
+# 返回：被删除的客户信息。
+#
+# 说明：DELETE 只返回受影响行数，不返回被删的那一行；
+#       所以要先 SELECT 查出客户，再 DELETE，最后返回删除前的数据。
+# ============================================================
+@router.delete(
+    "/deleteClient/{client_id}",  # 路径参数；最终 URL 是 /api/v1/clients/deleteClient/3
+    response_model=ApiResponse[ClientOut],
+    summary="删除客户",
+)
+async def delete_client(client_id: int, current_user: CurrentUser) -> ApiResponse[ClientOut]:
+    # 1. 先查客户是否存在
+    # SQL：SELECT * FROM client WHERE id = %s LIMIT 1
+    row = await fetch_one(
+        "SELECT * FROM client WHERE id = %s LIMIT 1",
+        [client_id],
+    )
+    if row is None:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail="客户不存在",
+        )
+
+    # 2. 执行删除；affected 是受影响行数
+    # SQL：DELETE FROM client WHERE id = %s LIMIT 1
+    affected = await execute(
+        "DELETE FROM client WHERE id = %s LIMIT 1",
+        [client_id],
+    )
+    if affected == 0:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail="客户不存在",
+        )
+
+    # 3. 返回删除前的客户信息，前端可以用它提示“已删除某某”
+    return ok(ClientOut.model_validate(row), "删除客户成功")
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+# ============================================================
+# 接口 7：POST /api/v1/clients/modifyClient/{client_id}
+# 作用：修改客户信息，写入 MySQL 的 client 表。
+# 什么时候调用：前端“修改客户”页面点“保存修改”后。
+# 请求体：ClientCreate（客户编号、姓名、经理、评级、AUM 等）
+# 返回：修改后的客户信息
+# ============================================================
+@router.post(
+    "/modifyClient/{client_id}",  # 路径参数；最终 URL 是 /api/v1/clients/modifyClient/3
+    response_model=ApiResponse[ClientOut],
+    summary="修改客户",
+)
+async def modify_client(
+    client_id: int,
+    payload: ClientCreate,
+    current_user: CurrentUser,
+) -> ApiResponse[ClientOut]:
+    # 1. 更新客户信息；updated_at 由数据库 NOW(6) 生成
+    #    注意：WHERE id = %s 不能少，否则会更新整张表。
+    # SQL：UPDATE client SET ... WHERE id = %s
+    await execute(
+        "UPDATE client "
+        "SET client_no = %s, name = %s, gender = %s, phone = %s, "
+        "manager = %s, risk_level = %s, aum = %s, products = %s, "
+        "status = %s, updated_at = NOW(6) "
+        "WHERE id = %s",
+        [
+            payload.client_no,
+            payload.name,
+            payload.gender,
+            payload.phone,
+            payload.manager,
+            payload.risk_level,
+            payload.aum,
+            payload.products,
+            payload.status,
+            client_id,
+        ],
+    )
+
+    # 2. 查回修改后的客户信息，按统一结构返回
+    # SQL：SELECT * FROM client WHERE id = %s LIMIT 1
+    row = await fetch_one(
+        "SELECT * FROM client WHERE id = %s LIMIT 1",
+        [client_id],
+    )
+    return ok(ClientOut.model_validate(row), "修改客户成功")
