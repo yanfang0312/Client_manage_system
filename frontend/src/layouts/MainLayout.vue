@@ -25,7 +25,6 @@ const menuItems = [
   { path: '/dashboard', title: '工作台', icon: Odometer },
   { path: '/clients', title: '客户管理', icon: User },
   { path: '/products', title: '产品管理', icon: Wallet },
-  { path: '/analysis', title: '资产分析', icon: TrendCharts },
 ]
 
 const isMobile = ref(false)

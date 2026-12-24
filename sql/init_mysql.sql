@@ -5,7 +5,7 @@
 --
 -- 说明：业务查询已全部改为原生 SQL；这张脚本用于手工建表。
 --       FastAPI 启动时也会执行同样的 CREATE TABLE IF NOT EXISTS。
---       两张表：user_password（登录账号）、client（客户档案）。
+--       三张表：user_password（登录账号）、client（客户档案）、product（金融产品）。
 
 USE `client_manage_system`;
 
@@ -40,3 +40,30 @@ CREATE TABLE IF NOT EXISTS `client` (
   KEY `idx_client_manager` (`manager`),
   KEY `idx_client_risk_level` (`risk_level`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='客户档案表';
+
+-- ============================================================
+-- 表：product（产品目录）
+-- 说明：与 app/db/schema.py 里的建表语句保持一致。
+-- ============================================================
+CREATE TABLE IF NOT EXISTS `product` (
+  `id` int NOT NULL AUTO_INCREMENT COMMENT '主键，自增',
+  `product_code` varchar(30) NOT NULL COMMENT '产品代码',
+  `name` varchar(50) NOT NULL COMMENT '产品名称',
+  `category` varchar(20) NOT NULL COMMENT '产品类型',
+  `risk_level` varchar(20) NOT NULL COMMENT '风险等级',
+  `min_amount` decimal(14,2) NOT NULL COMMENT '起投金额（元）',
+  `expected_return` decimal(6,2) NOT NULL COMMENT '业绩比较基准（%）',
+  `term` varchar(30) NOT NULL COMMENT '投资期限',
+  `issuer` varchar(50) NOT NULL COMMENT '发行机构',
+  `status` varchar(20) NOT NULL COMMENT '销售状态',
+  `description` longtext NOT NULL COMMENT '产品说明',
+  `created_at` datetime(6) NOT NULL COMMENT '创建时间',
+  `updated_at` datetime(6) NOT NULL COMMENT '更新时间',
+  PRIMARY KEY (`id`),
+  UNIQUE KEY `product_code` (`product_code`),
+  KEY `idx_product_name` (`name`),
+  KEY `idx_product_category` (`category`),
+  KEY `idx_product_risk_level` (`risk_level`),
+  KEY `idx_product_status` (`status`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='金融产品表';
+

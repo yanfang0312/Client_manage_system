@@ -52,7 +52,6 @@ Client_manage_system/
 │           ├── product/
 │           │   ├── ProductListView.vue
 │           │   └── demoProducts.js
-│           ├── ComingSoonView.vue
 │           └── NotFoundView.vue
 ├── sql/
 │   ├── create_database.sql       # 管理员建库 + 授权
@@ -224,7 +223,6 @@ Content-Type: application/json
 - `/clients`：客户列表，支持关键字搜索、客户经理/风险评级筛选、分页、详情抽屉
 - `/clients/:id/edit`：修改客户页面
 - `/products`：产品管理（前端演示数据，保存在浏览器本地，支持筛选、分页、详情、新增、修改、删除）
-- `/analysis`：占位页，后续迭代
 - 路由守卫：未登录访问业务页会跳转登录；令牌过期时自动清理并提示重新登录
 
 ## 八、常见问题
@@ -249,7 +247,6 @@ Content-Type: application/json
 
 - 客户新增 / 编辑 / 删除
 - 产品后端接口与客户持仓关联
-- 资产分析与图表
 - 操作日志、角色权限
 - 对接正式登录接口与真实客户数据
 

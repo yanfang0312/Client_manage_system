@@ -40,12 +40,6 @@ const routes = [
         component: () => import('@/views/product/ProductListView.vue'),
         meta: { title: '产品管理', icon: 'Wallet' },
       },
-      {
-        path: 'analysis',
-        name: 'Analysis',
-        component: () => import('@/views/ComingSoonView.vue'),
-        meta: { title: '资产分析', icon: 'TrendCharts' },
-      },
     ],
   },
   {

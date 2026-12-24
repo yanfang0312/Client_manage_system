@@ -42,4 +42,28 @@ CREATE_TABLE_STATEMENTS: list[str] = [
       KEY `idx_client_risk_level` (`risk_level`)
     ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4
     """,
+    # 金融产品表
+    """
+    CREATE TABLE IF NOT EXISTS `product` (
+      `id` int NOT NULL AUTO_INCREMENT,
+      `product_code` varchar(30) NOT NULL,
+      `name` varchar(50) NOT NULL,
+      `category` varchar(20) NOT NULL,
+      `risk_level` varchar(20) NOT NULL,
+      `min_amount` decimal(14,2) NOT NULL,
+      `expected_return` decimal(6,2) NOT NULL,
+      `term` varchar(30) NOT NULL,
+      `issuer` varchar(50) NOT NULL,
+      `status` varchar(20) NOT NULL,
+      `description` longtext NOT NULL,
+      `created_at` datetime(6) NOT NULL,
+      `updated_at` datetime(6) NOT NULL,
+      PRIMARY KEY (`id`),
+      UNIQUE KEY `product_code` (`product_code`),
+      KEY `idx_product_name` (`name`),
+      KEY `idx_product_category` (`category`),
+      KEY `idx_product_risk_level` (`risk_level`),
+      KEY `idx_product_status` (`status`)
+    ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4
+    """
 ]
