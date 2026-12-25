@@ -1,16 +1,6 @@
 import request from '@/api/request'
 
-/**
- * 登录接口。
- *
- * 当前对接本仓库 FastAPI 的 POST /api/v1/auth/login：
- *   请求：{ username, password, remember }
- *   响应：{ code, message, data: { access_token, token_type, expires_in, user } }
- *
- * 等你提供正式登录接口后，只需要修改下面的 URL 与入参；
- * 返回字段名不同也没关系，stores/user.js 里的 normalizeLoginPayload()
- * 已兼容 access_token / accessToken / token 等常见写法。
- */
+/** 登录接口；字段兼容处理在 stores/user.js */
 export function loginApi(data) {
   return request.post('/auth/login', data)
 }

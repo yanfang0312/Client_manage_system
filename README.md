@@ -1,11 +1,10 @@
 # 恒信银行 · 客户管理系统
 
-一个面向银行客户经理的客户管理系统，参照 `Student_Manage_Project` 的分层与代码风格搭建，代码保持简单直白，方便阅读和二次修改。
+一个面向银行客户经理的客户管理系统。
 
 - 后端：FastAPI + 原生 SQL + MySQL + JWT（Tortoise 仅负责连接管理）
 - 前端：Vue 3 + Vite + Element Plus + Pinia + Vue Router
 - 数据访问：所有业务查询/写入均使用原生 SQL，见 `app/db/query.py`、`app/db/schema.py`
-- 当前已完成：**登录页**、登录鉴权、工作台、客户列表与详情、演示数据
 - 登录接口目前走本仓库的 `POST /api/v1/auth/login`，后续拿到正式接口后只需替换一处（见下文）
 
 ## 一、项目结构

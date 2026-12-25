@@ -1,3 +1,5 @@
+"""产品接口：分页查询、新增、详情、修改和删除"""
+
 from fastapi import APIRouter, HTTPException, Query, status
 
 from app.api.deps import CurrentUser
@@ -7,7 +9,7 @@ from app.schemas.product import ProductCreate, ProductModify, ProductOut, Produc
 
 router = APIRouter()
 
-# 接口1：分页查询产品
+# 分页查询产品
 @router.get('/queryPage', response_model=ApiResponse[ProductPage], summary='分页查询产品列表')
 async def list_products(
         current_user: CurrentUser,
@@ -19,6 +21,7 @@ async def list_products(
         status_filter: str | None = Query(default=None, alias="status", description="销售状态"),
 ) -> ApiResponse[ProductPage]:
 
+    # 动态拼接 WHERE；用户输入通过 params 传参
     where: list[str] = ["1=1"]
     params: list = []
 
@@ -57,16 +60,7 @@ async def list_products(
     items = [ProductOut.model_validate(row) for row in rows]
     return ok(ProductPage(items=items, total=total, page=page, page_size=page_size))
 
-
-
-
-
-
-
-
-
-
-# 接口2：新增产品
+# 新增产品
 @router.post(
     "/createProduct",
     response_model=ApiResponse[ProductOut],
@@ -77,6 +71,7 @@ async def create_product(
     payload: ProductCreate,
     current_user: CurrentUser,
 ) -> ApiResponse[ProductOut]:
+    # 产品代码必须唯一
     existing = await fetch_one(
         "SELECT id FROM product WHERE product_code = %s LIMIT 1",
         [payload.product_code],
@@ -112,16 +107,7 @@ async def create_product(
     )
     return ok(ProductOut.model_validate(row), "新增产品成功")
 
-
-
-
-
-
-
-
-
-
-# 接口 3：产品详情
+# 产品详情
 @router.get(
     "/queryProduct/{product_id}",
     response_model=ApiResponse[ProductOut],
@@ -142,16 +128,7 @@ async def get_product(
         )
     return ok(ProductOut.model_validate(row))
 
-
-
-
-
-
-
-
-
-
-# 接口 4：修改产品
+# 修改产品
 @router.post(
     "/modifyProduct/{product_id}",
     response_model=ApiResponse[ProductOut],
@@ -162,6 +139,7 @@ async def modify_product(
     payload: ProductModify,
     current_user: CurrentUser,
 ) -> ApiResponse[ProductOut]:
+    # 先确认产品存在；修改时不允许改产品代码
     existing = await fetch_one(
         "SELECT id FROM product WHERE id = %s LIMIT 1",
         [product_id],
@@ -197,16 +175,7 @@ async def modify_product(
     )
     return ok(ProductOut.model_validate(row), "修改产品成功")
 
-
-
-
-
-
-
-
-
-
-# 接口 5：删除产品
+# 删除产品
 @router.delete(
     "/deleteProduct/{product_id}",
     response_model=ApiResponse[ProductOut],
@@ -216,6 +185,7 @@ async def delete_product(
     product_id: int,
     current_user: CurrentUser,
 ) -> ApiResponse[ProductOut]:
+    # DELETE 不返回被删记录，先查询再删除
     row = await fetch_one(
         "SELECT * FROM product WHERE id = %s LIMIT 1",
         [product_id],

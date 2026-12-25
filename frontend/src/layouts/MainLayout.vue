@@ -4,6 +4,7 @@ import { useRoute, useRouter } from 'vue-router'
 import { ElMessage, ElMessageBox } from 'element-plus'
 import {
   ArrowDown,
+  Avatar,
   Bell,
   Expand,
   Fold,
@@ -21,16 +22,29 @@ const route = useRoute()
 const router = useRouter()
 const userStore = useUserStore()
 
-const menuItems = [
-  { path: '/dashboard', title: '工作台', icon: Odometer },
-  { path: '/clients', title: '客户管理', icon: User },
-  { path: '/products', title: '产品管理', icon: Wallet },
+// 侧边栏菜单配置
+const menuGroups = [
+  {
+    label: '客户经营',
+    items: [
+      { path: '/dashboard', title: '工作台', icon: Odometer },
+      { path: '/clients', title: '客户管理', icon: User },
+      { path: '/products', title: '产品管理', icon: Wallet },
+    ],
+  },
+  {
+    label: '团队管理',
+    items: [
+      { path: '/managers', title: '客户经理', icon: Avatar },
+    ],
+  },
 ]
 
 const isMobile = ref(false)
 const collapsed = ref(false)
 const mobileOpen = ref(false)
 
+// 响应式侧边栏：窄屏切换为抽屉式导航
 const mediaQuery = window.matchMedia('(max-width: 900px)')
 
 const isCollapsed = computed(() => !isMobile.value && collapsed.value)
@@ -103,19 +117,21 @@ onBeforeUnmount(() => {
       </div>
 
       <nav class="sidebar__nav" aria-label="主导航">
-        <p v-if="!isCollapsed" class="sidebar__label">客户经营</p>
-        <el-menu
-          class="side-menu"
-          :default-active="activePath"
-          :collapse="isCollapsed"
-          :collapse-transition="false"
-          router
-        >
-          <el-menu-item v-for="item in menuItems" :key="item.path" :index="item.path">
-            <el-icon><component :is="item.icon" /></el-icon>
-            <template #title>{{ item.title }}</template>
-          </el-menu-item>
-        </el-menu>
+        <template v-for="group in menuGroups" :key="group.label">
+          <p v-if="!isCollapsed" class="sidebar__label">{{ group.label }}</p>
+          <el-menu
+            class="side-menu"
+            :default-active="activePath"
+            :collapse="isCollapsed"
+            :collapse-transition="false"
+            router
+          >
+            <el-menu-item v-for="item in group.items" :key="item.path" :index="item.path">
+              <el-icon><component :is="item.icon" /></el-icon>
+              <template #title>{{ item.title }}</template>
+            </el-menu-item>
+          </el-menu>
+        </template>
       </nav>
 
       <div class="sidebar__footer">
@@ -242,6 +258,14 @@ onBeforeUnmount(() => {
   font-weight: 500;
   letter-spacing: 0.22em;
   color: rgba(148, 163, 184, 0.5);
+}
+
+.side-menu + .sidebar__label {
+  padding-top: 18px;
+}
+
+.side-menu + .side-menu {
+  margin-top: 8px;
 }
 
 .side-menu {

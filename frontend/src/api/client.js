@@ -31,9 +31,9 @@ export function deleteClient(id) {
 }
 
 /**
- * 修改客户。
+ * 修改客户
  * 后端接口：POST /api/v1/clients/modifyClient/{id}
- * 请求体字段与新增客户一致。
+ * 请求体字段与新增客户一致
  */
 export function updateClient(id, data) {
   return request.post(`/clients/modifyClient/${id}`, data)

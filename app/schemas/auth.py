@@ -1,4 +1,4 @@
-"""认证相关数据结构。"""
+"""认证相关数据结构"""
 
 from pydantic import BaseModel, Field, field_validator
 

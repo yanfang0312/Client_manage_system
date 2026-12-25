@@ -1,11 +1,11 @@
 -- 银行客户管理系统 MySQL 初始化脚本
 -- 目标库：client_manage_system
--- 前置：先由管理员执行 sql/create_database.sql 建库并授权。
+-- 前置：先由管理员执行 sql/create_database.sql 建库并授权
 -- 用法：mysql -u user -p < sql/init_mysql.sql
 --
--- 说明：业务查询已全部改为原生 SQL；这张脚本用于手工建表。
---       FastAPI 启动时也会执行同样的 CREATE TABLE IF NOT EXISTS。
---       三张表：user_password（登录账号）、client（客户档案）、product（金融产品）。
+-- 说明：业务查询已全部改为原生 SQL；这张脚本用于手工建表
+--       FastAPI 启动时也会执行同样的 CREATE TABLE IF NOT EXISTS
+--       四张表：user_password（登录账号）、client（客户档案）、product（金融产品）、manager（客户经理）
 
 USE `client_manage_system`;
 
@@ -20,6 +20,7 @@ CREATE TABLE IF NOT EXISTS `user_password` (
   PRIMARY KEY (`id`),
   UNIQUE KEY `uk_user_password_user_name` (`user_name`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='用户注册/登录表';
+
 
 CREATE TABLE IF NOT EXISTS `client` (
   `id` int NOT NULL AUTO_INCREMENT COMMENT '主键，自增',
@@ -43,7 +44,7 @@ CREATE TABLE IF NOT EXISTS `client` (
 
 -- ============================================================
 -- 表：product（产品目录）
--- 说明：与 app/db/schema.py 里的建表语句保持一致。
+-- 说明：与 app/db/schema.py 里的建表语句保持一致
 -- ============================================================
 CREATE TABLE IF NOT EXISTS `product` (
   `id` int NOT NULL AUTO_INCREMENT COMMENT '主键，自增',
@@ -67,3 +68,24 @@ CREATE TABLE IF NOT EXISTS `product` (
   KEY `idx_product_status` (`status`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='金融产品表';
 
+-- ============================================================
+-- 表：manager（客户经理）
+-- 说明：与 app/db/schema.py 里的建表语句保持一致
+-- ============================================================
+CREATE TABLE IF NOT EXISTS `manager` (
+  `id` int NOT NULL AUTO_INCREMENT COMMENT '主键，自增',
+  `manager_no` varchar(30) NOT NULL COMMENT '经理编号',
+  `name` varchar(50) NOT NULL COMMENT '经理姓名',
+  `gender` varchar(10) NOT NULL COMMENT '性别',
+  `phone` varchar(20) DEFAULT NULL COMMENT '手机号',
+  `email` varchar(100) DEFAULT NULL COMMENT '邮箱',
+  `hire_date` date DEFAULT NULL COMMENT '入职日期',
+  `status` varchar(20) NOT NULL DEFAULT '在职' COMMENT '经理状态',
+  `remark` varchar(500) NOT NULL DEFAULT '' COMMENT '备注',
+  `created_at` datetime(6) NOT NULL COMMENT '创建时间',
+  `updated_at` datetime(6) NOT NULL COMMENT '更新时间',
+  PRIMARY KEY (`id`),
+  UNIQUE KEY `manager_no` (`manager_no`),
+  KEY `idx_manager_name` (`name`),
+  KEY `idx_manager_status` (`status`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='客户经理表';

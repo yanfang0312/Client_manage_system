@@ -1,3 +1,4 @@
+// 本地登录状态的读写入口，统一管理 localStorage 键名
 export const TOKEN_KEY = 'cms_access_token'
 export const USER_KEY = 'cms_user_info'
 export const REMEMBER_KEY = 'cms_remember_username'

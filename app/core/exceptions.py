@@ -1,4 +1,4 @@
-"""全局异常处理：保证错误响应与成功响应结构一致。"""
+"""全局异常处理：保证错误响应与成功响应结构一致"""
 
 import logging
 from typing import Any

@@ -1,4 +1,4 @@
-"""接口公共依赖：Bearer 令牌校验、当前用户。"""
+"""接口公共依赖：Bearer 令牌校验、当前用户"""
 
 from typing import Annotated
 
@@ -31,7 +31,6 @@ async def get_current_user(
     if not isinstance(user_id, str) or not user_id:
         raise unauthorized
 
-    # SQL：SELECT * FROM user_password WHERE id = %s LIMIT 1
     row = await fetch_one(
         "SELECT * FROM user_password WHERE id = %s LIMIT 1",
         [user_id],
@@ -39,7 +38,6 @@ async def get_current_user(
     if row is None:
         raise unauthorized
 
-    # 用查询结果构造 User 对象；不会触发 ORM 查询。
     user = User(**row)
 
     if not user.is_active:

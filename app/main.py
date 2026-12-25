@@ -1,4 +1,4 @@
-"""FastAPI 应用入口。"""
+"""FastAPI 应用入口"""
 
 import logging
 from contextlib import asynccontextmanager

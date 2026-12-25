@@ -40,6 +40,12 @@ const routes = [
         component: () => import('@/views/product/ProductListView.vue'),
         meta: { title: '产品管理', icon: 'Wallet' },
       },
+      {
+        path: 'managers',
+        name: 'Managers',
+        component: () => import('@/views/manager/ManagerListView.vue'),
+        meta: { title: '客户经理', icon: 'Avatar' },
+      },
     ],
   },
   {
@@ -56,6 +62,7 @@ const router = createRouter({
   scrollBehavior: () => ({ top: 0 }),
 })
 
+// 登录守卫：设置标题、校验登录状态，并按需补加载用户信息
 router.beforeEach(async (to) => {
   const baseTitle = '恒信银行客户管理系统'
   document.title = to.meta.title ? `${to.meta.title} · ${baseTitle}` : baseTitle

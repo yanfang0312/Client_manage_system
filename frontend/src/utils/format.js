@@ -1,9 +1,9 @@
-/** 金额、日期与风险评级的展示工具。 */
+/** 金额、日期与风险评级的展示工具 */
 
 const WAN = 10_000
 const YI = 100_000_000
 
-/** 千分位数字，默认保留两位小数。 */
+/** 千分位数字，默认保留两位小数 */
 function formatNumber(value, digits = 2) {
   return value.toLocaleString('zh-CN', {
     minimumFractionDigits: digits,
@@ -11,7 +11,7 @@ function formatNumber(value, digits = 2) {
   })
 }
 
-/** 把“元”格式化为易读金额：≥1 亿显示亿，≥1 万显示万，否则显示元。 */
+/** 把“元”格式化为易读金额：≥1 亿显示亿，≥1 万显示万，否则显示元 */
 export function formatAum(value) {
   const amount = Number(value) || 0
   if (amount >= YI) {
@@ -23,7 +23,7 @@ export function formatAum(value) {
   return `${formatNumber(amount, 0)} 元`
 }
 
-/** 列表里统一按“万元”展示，保留两位小数。 */
+/** 列表里统一按“万元”展示，保留两位小数 */
 export function formatWan(value) {
   const amount = Number(value) || 0
   return `${formatNumber(amount / WAN)} 万`

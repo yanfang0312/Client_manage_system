@@ -1,9 +1,9 @@
 /**
- * 产品管理页的演示数据。
+ * 产品管理页的演示数据
  *
  * 说明：产品后端接口还没有实现，所以这些数据先放在前端，
- * 新增/修改/删除的结果会保存在浏览器 localStorage。
- * 后续接入后端产品接口时，只需要把 ProductListView 里的数据读写换成 API 调用。
+ * 新增/修改/删除的结果会保存在浏览器 localStorage
+ * 后续接入后端产品接口时，只需要把 ProductListView 里的数据读写换成 API 调用
  */
 export const DEMO_PRODUCTS = [
   {

@@ -1,7 +1,7 @@
 -- 创建数据库并给业务账号授权
 -- 需要 MySQL 管理员（root）执行，例如：
 --   mysql -u root -p < sql/create_database.sql
--- 如果 client_manage_system 已存在且 user 已有权限，可跳过本文件。
+-- 如果 client_manage_system 已存在且 user 已有权限，可跳过本文件
 
 CREATE DATABASE IF NOT EXISTS `client_manage_system`
   DEFAULT CHARACTER SET utf8mb4

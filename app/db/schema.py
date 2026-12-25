@@ -1,11 +1,12 @@
-"""建表 DDL（原生 SQL）。
+"""建表 DDL（原生 SQL）
 
 Tortoise 只负责建立连接；建表也改为执行这里的 CREATE TABLE，
-不再调用 ORM 的 generate_schemas。
+不再调用 ORM 的 generate_schemas
 """
 
 # 启动时按顺序执行；IF NOT EXISTS 保证重复启动时不会报错
 CREATE_TABLE_STATEMENTS: list[str] = [
+
     # 登录账号表
     """
     CREATE TABLE IF NOT EXISTS `user_password` (
@@ -20,6 +21,7 @@ CREATE_TABLE_STATEMENTS: list[str] = [
       UNIQUE KEY `uk_user_password_user_name` (`user_name`)
     ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4
     """,
+
     # 客户档案表
     """
     CREATE TABLE IF NOT EXISTS `client` (
@@ -42,6 +44,7 @@ CREATE_TABLE_STATEMENTS: list[str] = [
       KEY `idx_client_risk_level` (`risk_level`)
     ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4
     """,
+
     # 金融产品表
     """
     CREATE TABLE IF NOT EXISTS `product` (
@@ -65,5 +68,26 @@ CREATE_TABLE_STATEMENTS: list[str] = [
       KEY `idx_product_risk_level` (`risk_level`),
       KEY `idx_product_status` (`status`)
     ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4
+    """,
+
+    # 经理管理表
     """
+    CREATE TABLE IF NOT EXISTS `manager` (
+      `id` int NOT NULL AUTO_INCREMENT,
+      `manager_no` varchar(30) NOT NULL,
+      `name` varchar(50) NOT NULL,
+      `gender` varchar(10) NOT NULL,
+      `phone` varchar(20) DEFAULT NULL,
+      `email` varchar(100) DEFAULT NULL,
+      `hire_date` date DEFAULT NULL,
+      `status` varchar(20) NOT NULL DEFAULT '在职',
+      `remark` varchar(500) NOT NULL DEFAULT '',
+      `created_at` datetime(6) NOT NULL,
+      `updated_at` datetime(6) NOT NULL,
+      PRIMARY KEY (`id`),
+      UNIQUE KEY `manager_no` (`manager_no`),
+      KEY `idx_manager_name` (`name`),
+      KEY `idx_manager_status` (`status`)
+    ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4
+    """,
 ]

@@ -1,9 +1,4 @@
-"""首次启动时写入管理员与演示客户数据（幂等）。
-
-【数据访问方式】
-这里不再使用 ORM 的 create / bulk_create / count，
-全部改成原生 INSERT / SELECT SQL。
-"""
+"""首次启动时写入管理员与演示客户数据（幂等）"""
 
 import logging
 import uuid
@@ -61,17 +56,11 @@ SAMPLE_CLIENTS: list[dict] = [
 
 
 async def seed_initial_data() -> None:
-    # 幂等：管理员已存在就不重复建；客户表非空就不再插入演示数据
-    # SQL：SELECT id FROM user_password WHERE user_name = %s LIMIT 1
     admin = await fetch_one(
         "SELECT id FROM user_password WHERE user_name = %s LIMIT 1",
         [settings.DEFAULT_ADMIN_USERNAME],
     )
-    # 默认管理员不存在时才创建
     if admin is None:
-        # SQL：INSERT INTO user_password
-        #      (id, user_name, user_password, create_time, creater, modify_time, modify_persom)
-        #      VALUES (%s, %s, %s, NOW(6), %s, NOW(6), %s)
         await execute(
             "INSERT INTO user_password "
             "(id, user_name, user_password, create_time, creater, modify_time, modify_persom) "
@@ -86,16 +75,10 @@ async def seed_initial_data() -> None:
         )
         logger.info("已创建默认管理员：%s", settings.DEFAULT_ADMIN_USERNAME)
 
-    # SQL：SELECT COUNT(*) AS total FROM client
     count_row = await fetch_one("SELECT COUNT(*) AS total FROM client")
     total = int(count_row["total"] or 0) if count_row else 0
 
-    # 只有 client 表为空才写入演示客户
     if total == 0:
-        # 一条一条 INSERT，8 条演示数据足够用。
-        # SQL：INSERT INTO client
-        #      (client_no, name, gender, phone, manager, risk_level, aum, products, status, created_at, updated_at)
-        #      VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, NOW(6), NOW(6))
         for item in SAMPLE_CLIENTS:
             await execute(
                 "INSERT INTO client "

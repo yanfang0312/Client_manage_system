@@ -8,6 +8,7 @@ import { DEMO_PRODUCTS } from '@/views/product/demoProducts'
 
 const PRODUCT_CATEGORIES = ['理财', '基金', '债券', '保险', '私募', '贵金属']
 const PRODUCT_STATUSES = ['在售', '募集期', '暂停', '下架']
+// 当前使用浏览器本地演示数据；接入后端产品接口后替换读写逻辑
 const STORAGE_KEY = 'cms_demo_products_v1'
 const PRODUCT_TONES = ['blue', 'indigo', 'green', 'amber', 'rose', 'cyan']
 
@@ -67,6 +68,7 @@ const highRiskCount = computed(
       .length,
 )
 
+// 筛选和分页都在前端完成（演示数据量较小）
 const filteredProducts = computed(() => {
   const keyword = applied.keyword.toLowerCase()
 
@@ -110,6 +112,7 @@ function cloneDemoProducts() {
   return DEMO_PRODUCTS.map((item) => ({ ...item }))
 }
 
+// 读取本地演示数据；没有保存过就使用默认产品
 function loadStoredProducts() {
   try {
     const raw = localStorage.getItem(STORAGE_KEY)

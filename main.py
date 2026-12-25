@@ -1,8 +1,8 @@
-"""本地开发入口：``python main.py`` 或 ``.venv/bin/python -m uvicorn main:app --reload``。
+"""本地开发入口：``python main.py`` 或 ``.venv/bin/python -m uvicorn main:app --reload``
 
-PyCharm 默认可能使用系统 Python（没有安装项目依赖）。
+PyCharm 默认可能使用系统 Python（没有安装项目依赖）
 直接运行本文件时，会自动切换到项目内的 ``.venv``，避免
-``ModuleNotFoundError: No module named 'jwt'`` 之类的启动失败。
+``ModuleNotFoundError: No module named 'jwt'`` 之类的启动失败
 """
 
 from __future__ import annotations
@@ -24,7 +24,7 @@ def _has_runtime_dependencies() -> bool:
 
 
 def _use_project_venv() -> None:
-    """当前解释器缺少依赖时，用项目 .venv 重新执行本脚本。"""
+    """当前解释器缺少依赖时，用项目 .venv 重新执行本脚本"""
     if os.environ.get("CMS_SKIP_VENV") == "1":
         return
     if not VENV_PYTHON.exists():
@@ -62,8 +62,8 @@ if __name__ == "__main__":
     os.chdir(PROJECT_ROOT)
 
     # 调试模式下关闭 reload：
-    # reload 会再开子进程执行接口，PyCharm 的断点容易挂不上。
-    # PyCharm 调试时会注入 pydevd，此时 sys.gettrace() 通常也不为 None。
+    # reload 会再开子进程执行接口，PyCharm 的断点容易挂不上
+    # PyCharm 调试时会注入 pydevd，此时 sys.gettrace() 通常也不为 None
     debugging = sys.gettrace() is not None or "pydevd" in sys.modules
     reload_enabled = not debugging and os.environ.get("CMS_RELOAD", "1") != "0"
 
