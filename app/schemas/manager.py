@@ -9,7 +9,7 @@ from pydantic import BaseModel, ConfigDict, Field
 class ManagerCreate(BaseModel):
     """新增客户经理时，前端提交的数据"""
 
-    manager_no: str = Field(min_length=1, max_length=30, description="经理编号")
+    manager_id: str = Field(min_length=1, max_length=30, description="经理ID")
     name: str = Field(min_length=1, max_length=50, description="经理姓名")
     gender: str = Field(default="男", max_length=10, description="性别")
     phone: str | None = Field(default=None, max_length=20, description="手机号")
@@ -19,7 +19,7 @@ class ManagerCreate(BaseModel):
     remark: str = Field(default="", max_length=500, description="备注")
 
 
-# 修改经理时前端提交的字段；经理编号和创建时间不允许修改
+# 修改经理时前端提交的字段；经理ID和创建时间不允许修改
 class ManagerModify(BaseModel):
     """修改客户经理时，前端提交的数据"""
 
@@ -38,7 +38,7 @@ class ManagerOut(BaseModel):
     model_config = ConfigDict(from_attributes=True)
 
     id: int
-    manager_no: str
+    manager_id: str
     name: str
     gender: str
     phone: str | None = None
@@ -61,3 +61,6 @@ class ManagerPage(BaseModel):
 # 经理统计接口的返回结构
 class ManagerStats(BaseModel):
     total: int
+    active_count: int
+    resigned_count: int
+    disabled_count: int

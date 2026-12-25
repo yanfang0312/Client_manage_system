@@ -1,31 +1,43 @@
 <script setup>
-import { computed, reactive, ref } from 'vue'
+import { computed, onMounted, reactive, ref } from 'vue'
 import { ElMessage, ElMessageBox } from 'element-plus'
 import { Close, Plus, Refresh, Search } from '@element-plus/icons-vue'
 
 import { RISK_LEVELS, formatAum, formatDate, riskTagType } from '@/utils/format'
-import { DEMO_PRODUCTS } from '@/views/product/demoProducts'
+import {
+  createProduct,
+  deleteProduct,
+  fetchProductDetail,
+  fetchProductPage,
+  fetchProductStats,
+  updateProduct,
+} from '@/api/product'
 
 const PRODUCT_CATEGORIES = ['理财', '基金', '债券', '保险', '私募', '贵金属']
 const PRODUCT_STATUSES = ['在售', '募集期', '暂停', '下架']
-// 当前使用浏览器本地演示数据；接入后端产品接口后替换读写逻辑
-const STORAGE_KEY = 'cms_demo_products_v1'
 const PRODUCT_TONES = ['blue', 'indigo', 'green', 'amber', 'rose', 'cyan']
 
 const keywordInput = ref('')
 const filters = reactive({ category: '', risk_level: '', status: '' })
-const applied = reactive({ keyword: '', category: '', risk_level: '', status: '' })
 
 const page = ref(1)
 const pageSize = ref(8)
+const products = ref([])
+const total = ref(0)
+const loading = ref(false)
+
+const stats = reactive({ total: 0, on_sale_count: 0, high_risk_count: 0 })
+const statsLoaded = ref(false)
 
 const drawerVisible = ref(false)
 const selectedProduct = ref(null)
+const detailLoading = ref(false)
 
 const formVisible = ref(false)
 const formMode = ref('create')
 const editingId = ref(null)
 const formRef = ref(null)
+const saving = ref(false)
 const form = reactive(defaultForm())
 
 const rules = {
@@ -53,45 +65,38 @@ const rules = {
   description: [{ max: 500, message: '产品说明最多 500 个字符', trigger: 'blur' }],
 }
 
-const products = ref(loadStoredProducts())
+const totalProducts = computed(() => (statsLoaded.value ? stats.total : '—'))
+const onSaleCount = computed(() => (statsLoaded.value ? stats.on_sale_count : '—'))
 
-const totalProducts = computed(() => products.value.length)
-const onSaleCount = computed(
-  () => products.value.filter((item) => item.status === '在售').length,
-)
-const typeCount = computed(
-  () => new Set(products.value.map((item) => item.category)).size,
-)
-const highRiskCount = computed(
-  () =>
-    products.value.filter((item) => ['成长型', '进取型'].includes(item.risk_level))
-      .length,
-)
+async function loadProducts() {
+  loading.value = true
+  try {
+    const data = await fetchProductPage({
+      page: page.value,
+      page_size: pageSize.value,
+      keyword: keywordInput.value.trim() || undefined,
+      category: filters.category || undefined,
+      risk_level: filters.risk_level || undefined,
+      status: filters.status || undefined,
+    })
+    products.value = data?.items || []
+    total.value = data?.total || 0
+  } catch {
+    products.value = []
+    total.value = 0
+  } finally {
+    loading.value = false
+  }
+}
 
-// 筛选和分页都在前端完成（演示数据量较小）
-const filteredProducts = computed(() => {
-  const keyword = applied.keyword.toLowerCase()
-
-  return products.value.filter((item) => {
-    const matchKeyword =
-      !keyword ||
-      [item.product_code, item.name, item.issuer].some((value) =>
-        String(value || '').toLowerCase().includes(keyword),
-      )
-    const matchCategory = !applied.category || item.category === applied.category
-    const matchRisk = !applied.risk_level || item.risk_level === applied.risk_level
-    const matchStatus = !applied.status || item.status === applied.status
-
-    return matchKeyword && matchCategory && matchRisk && matchStatus
-  })
-})
-
-const total = computed(() => filteredProducts.value.length)
-
-const pagedProducts = computed(() => {
-  const start = (page.value - 1) * Number(pageSize.value)
-  return filteredProducts.value.slice(start, start + Number(pageSize.value))
-})
+async function loadStats() {
+  try {
+    Object.assign(stats, (await fetchProductStats()) || {})
+    statsLoaded.value = true
+  } catch {
+    statsLoaded.value = false
+  }
+}
 
 function defaultForm() {
   return {
@@ -105,31 +110,6 @@ function defaultForm() {
     issuer: '恒信银行',
     status: '在售',
     description: '',
-  }
-}
-
-function cloneDemoProducts() {
-  return DEMO_PRODUCTS.map((item) => ({ ...item }))
-}
-
-// 读取本地演示数据；没有保存过就使用默认产品
-function loadStoredProducts() {
-  try {
-    const raw = localStorage.getItem(STORAGE_KEY)
-    if (raw === null) return cloneDemoProducts()
-
-    const saved = JSON.parse(raw)
-    return Array.isArray(saved) ? saved : cloneDemoProducts()
-  } catch {
-    return cloneDemoProducts()
-  }
-}
-
-function persistProducts() {
-  try {
-    localStorage.setItem(STORAGE_KEY, JSON.stringify(products.value))
-  } catch {
-    // 浏览器禁用本地存储时忽略，页面仍然可以继续使用
   }
 }
 
@@ -148,20 +128,9 @@ function formatReturn(value) {
   return `${(Number(value) || 0).toFixed(2)}%`
 }
 
-function ensurePageInRange() {
-  const maxPage = Math.max(
-    1,
-    Math.ceil(filteredProducts.value.length / Number(pageSize.value)),
-  )
-  if (page.value > maxPage) page.value = maxPage
-}
-
 function handleSearch() {
-  applied.keyword = keywordInput.value.trim()
-  applied.category = filters.category
-  applied.risk_level = filters.risk_level
-  applied.status = filters.status
   page.value = 1
+  loadProducts()
 }
 
 function handleReset() {
@@ -169,30 +138,37 @@ function handleReset() {
   filters.category = ''
   filters.risk_level = ''
   filters.status = ''
-  applied.keyword = ''
-  applied.category = ''
-  applied.risk_level = ''
-  applied.status = ''
   page.value = 1
+  loadProducts()
 }
 
 function handlePageChange(value) {
   page.value = value
+  loadProducts()
 }
 
 function handleSizeChange(value) {
   pageSize.value = value
   page.value = 1
+  loadProducts()
 }
 
 function refreshProducts() {
-  products.value = loadStoredProducts()
-  ensurePageInRange()
+  loadProducts()
+  loadStats()
 }
 
-function openDetail(product) {
+async function openDetail(product) {
   selectedProduct.value = product
   drawerVisible.value = true
+  detailLoading.value = true
+  try {
+    selectedProduct.value = await fetchProductDetail(product.id)
+  } catch {
+    selectedProduct.value = product
+  } finally {
+    detailLoading.value = false
+  }
 }
 
 function resetForm() {
@@ -231,54 +207,44 @@ function onFormClosed() {
 }
 
 async function submitProduct() {
+  if (saving.value) return
   const valid = await formRef.value?.validate().catch(() => false)
   if (!valid) return
 
   const payload = {
-    product_code: form.product_code.trim(),
-    name: form.name.trim(),
+    product_code: String(form.product_code || '').trim(),
+    name: String(form.name || '').trim(),
     category: form.category,
     risk_level: form.risk_level,
     min_amount: Number(form.min_amount) || 0,
     expected_return: Number(form.expected_return) || 0,
-    term: form.term.trim(),
-    issuer: form.issuer.trim(),
+    term: String(form.term || '').trim(),
+    issuer: String(form.issuer || '').trim(),
     status: form.status,
-    description: form.description.trim(),
+    description: String(form.description || '').trim(),
   }
 
-  const duplicate = products.value.some(
-    (item) =>
-      item.product_code === payload.product_code && item.id !== editingId.value,
-  )
-  if (duplicate) {
-    ElMessage.warning('产品代码已存在，请更换')
-    return
-  }
-
-  if (formMode.value === 'edit') {
-    const target = products.value.find((item) => item.id === editingId.value)
-    if (!target) {
-      ElMessage.error('产品不存在')
-      return
+  saving.value = true
+  try {
+    if (formMode.value === 'edit') {
+      const { product_code, ...editable } = payload
+      await updateProduct(editingId.value, editable)
+      ElMessage.success('修改产品成功')
+    } else {
+      await createProduct(payload)
+      ElMessage.success('新增产品成功')
+      keywordInput.value = ''
+      filters.category = ''
+      filters.risk_level = ''
+      filters.status = ''
+      page.value = 1
     }
-    Object.assign(target, payload, { updated_at: new Date().toISOString() })
-    persistProducts()
-    ensurePageInRange()
-    ElMessage.success('修改产品成功')
-  } else {
-    const nextId = Math.max(0, ...products.value.map((item) => Number(item.id) || 0)) + 1
-    products.value.push({
-      id: nextId,
-      ...payload,
-      updated_at: new Date().toISOString(),
-    })
-    persistProducts()
-    handleReset()
-    ElMessage.success('新增产品成功')
+    formVisible.value = false
+    await Promise.all([loadProducts(), loadStats()])
+  } catch {
+  } finally {
+    saving.value = false
   }
-
-  formVisible.value = false
 }
 
 async function handleDelete(product) {
@@ -296,38 +262,24 @@ async function handleDelete(product) {
     return
   }
 
-  products.value = products.value.filter((item) => item.id !== product.id)
-  persistProducts()
-
-  if (selectedProduct.value?.id === product.id) {
-    drawerVisible.value = false
-  }
-
-  ensurePageInRange()
-  ElMessage.success('删除产品成功')
-}
-
-async function handleResetDemo() {
   try {
-    await ElMessageBox.confirm(
-      '这会清除浏览器中保存的产品修改，并恢复默认演示数据。',
-      '恢复演示数据',
-      {
-        confirmButtonText: '恢复',
-        cancelButtonText: '取消',
-        type: 'warning',
-      },
-    )
+    await deleteProduct(product.id)
+    ElMessage.success('删除产品成功')
+    if (selectedProduct.value?.id === product.id) {
+      drawerVisible.value = false
+    }
+    if (products.value.length === 1 && page.value > 1) {
+      page.value -= 1
+    }
+    await Promise.all([loadProducts(), loadStats()])
   } catch {
-    return
   }
-
-  products.value = cloneDemoProducts()
-  persistProducts()
-  drawerVisible.value = false
-  handleReset()
-  ElMessage.success('已恢复演示数据')
 }
+
+onMounted(() => {
+  loadProducts()
+  loadStats()
+})
 </script>
 
 <template>
@@ -351,12 +303,6 @@ async function handleResetDemo() {
       </div>
     </header>
 
-    <div class="demo-strip">
-      <span class="demo-chip">演示数据</span>
-      <p>当前产品数据保存在浏览器本地，接入后端产品接口后可替换为真实数据。</p>
-      <el-button link type="primary" @click="handleResetDemo">恢复演示数据</el-button>
-    </div>
-
     <section class="stat-grid">
       <article class="stat-card">
         <span class="stat-card__label">产品总数</span>
@@ -367,16 +313,6 @@ async function handleResetDemo() {
         <span class="stat-card__label">在售产品</span>
         <strong class="stat-card__value stat-card__value--green">{{ onSaleCount }}</strong>
         <small>当前可销售产品</small>
-      </article>
-      <article class="stat-card">
-        <span class="stat-card__label">产品类型</span>
-        <strong class="stat-card__value stat-card__value--indigo">{{ typeCount }}</strong>
-        <small>覆盖的资产类别</small>
-      </article>
-      <article class="stat-card">
-        <span class="stat-card__label">中高风险产品</span>
-        <strong class="stat-card__value stat-card__value--amber">{{ highRiskCount }}</strong>
-        <small>成长型 / 进取型</small>
       </article>
     </section>
 
@@ -432,7 +368,8 @@ async function handleResetDemo() {
       </div>
 
       <el-table
-        :data="pagedProducts"
+        v-loading="loading"
+        :data="products"
         class="product-table"
         row-key="id"
         @row-dblclick="openDetail"
@@ -665,7 +602,7 @@ async function handleResetDemo() {
 
       <template #footer>
         <el-button @click="formVisible = false">取消</el-button>
-        <el-button type="primary" @click="submitProduct">保存</el-button>
+        <el-button type="primary" :loading="saving" @click="submitProduct">保存</el-button>
       </template>
     </el-dialog>
 
@@ -676,7 +613,7 @@ async function handleResetDemo() {
       :with-header="false"
       append-to-body
     >
-      <div v-if="selectedProduct" class="profile">
+      <div v-if="selectedProduct" v-loading="detailLoading" class="profile">
         <header class="profile__head">
           <span class="profile__eyebrow">PRODUCT PROFILE</span>
           <el-button :icon="Close" circle text aria-label="关闭" @click="drawerVisible = false" />
@@ -811,40 +748,9 @@ async function handleResetDemo() {
   background: #f6f9ff;
 }
 
-.demo-strip {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  padding: 10px 14px;
-  border: 1px solid #e8eef9;
-  border-radius: 12px;
-  background: #f8fbff;
-}
-
-.demo-chip {
-  flex: none;
-  padding: 3px 9px;
-  font-size: 10px;
-  font-weight: 600;
-  color: #1d4ed8;
-  border-radius: 999px;
-  background: #eaf2ff;
-}
-
-.demo-strip p {
-  flex: 1;
-  font-size: 11px;
-  color: #7b8aa0;
-}
-
-.demo-strip :deep(.el-button) {
-  flex: none;
-  font-size: 11px;
-}
-
 .stat-grid {
   display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
+  grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 12px;
 }
 
@@ -873,14 +779,6 @@ async function handleResetDemo() {
 
 .stat-card__value--green {
   color: #15803d;
-}
-
-.stat-card__value--indigo {
-  color: #4338ca;
-}
-
-.stat-card__value--amber {
-  color: #b45309;
 }
 
 .stat-card small {
@@ -1304,16 +1202,6 @@ async function handleResetDemo() {
 
   .page-head__meta {
     flex-wrap: wrap;
-  }
-
-  .demo-strip {
-    align-items: flex-start;
-    flex-wrap: wrap;
-  }
-
-  .demo-strip p {
-    flex-basis: 100%;
-    order: 3;
   }
 
   .stat-grid {

@@ -1,11 +1,11 @@
-"""产品接口：分页查询、新增、详情、修改和删除"""
+"""产品接口：分页查询、增、删、查、改、统计"""
 
 from fastapi import APIRouter, HTTPException, Query, status
 
 from app.api.deps import CurrentUser
 from app.core.responses import ApiResponse, ok
 from app.db.query import execute, fetch_all, fetch_one
-from app.schemas.product import ProductCreate, ProductModify, ProductOut, ProductPage
+from app.schemas.product import ProductCreate, ProductModify, ProductOut, ProductPage, ProductStats
 
 router = APIRouter()
 
@@ -60,6 +60,8 @@ async def list_products(
     items = [ProductOut.model_validate(row) for row in rows]
     return ok(ProductPage(items=items, total=total, page=page, page_size=page_size))
 
+
+
 # 新增产品
 @router.post(
     "/createProduct",
@@ -107,7 +109,44 @@ async def create_product(
     )
     return ok(ProductOut.model_validate(row), "新增产品成功")
 
-# 产品详情
+
+
+# 删除产品
+@router.delete(
+    "/deleteProduct/{product_id}",
+    response_model=ApiResponse[ProductOut],
+    summary="删除产品",
+)
+async def delete_product(
+    product_id: int,
+    current_user: CurrentUser,
+) -> ApiResponse[ProductOut]:
+    # DELETE 不返回被删记录，先查询再删除
+    row = await fetch_one(
+        "SELECT * FROM product WHERE id = %s LIMIT 1",
+        [product_id],
+    )
+    if row is None:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail="产品不存在",
+        )
+
+    affected = await execute(
+        "DELETE FROM product WHERE id = %s LIMIT 1",
+        [product_id],
+    )
+    if affected == 0:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail="产品不存在",
+        )
+
+    return ok(ProductOut.model_validate(row), "删除产品成功")
+
+
+
+# 查询产品详情
 @router.get(
     "/queryProduct/{product_id}",
     response_model=ApiResponse[ProductOut],
@@ -127,6 +166,8 @@ async def get_product(
             detail="产品不存在",
         )
     return ok(ProductOut.model_validate(row))
+
+
 
 # 修改产品
 @router.post(
@@ -175,35 +216,30 @@ async def modify_product(
     )
     return ok(ProductOut.model_validate(row), "修改产品成功")
 
-# 删除产品
-@router.delete(
-    "/deleteProduct/{product_id}",
-    response_model=ApiResponse[ProductOut],
-    summary="删除产品",
-)
-async def delete_product(
-    product_id: int,
-    current_user: CurrentUser,
-) -> ApiResponse[ProductOut]:
-    # DELETE 不返回被删记录，先查询再删除
-    row = await fetch_one(
-        "SELECT * FROM product WHERE id = %s LIMIT 1",
-        [product_id],
-    )
-    if row is None:
-        raise HTTPException(
-            status_code=status.HTTP_404_NOT_FOUND,
-            detail="产品不存在",
-        )
 
-    affected = await execute(
-        "DELETE FROM product WHERE id = %s LIMIT 1",
-        [product_id],
-    )
-    if affected == 0:
-        raise HTTPException(
-            status_code=status.HTTP_404_NOT_FOUND,
-            detail="产品不存在",
-        )
 
-    return ok(ProductOut.model_validate(row), "删除产品成功")
+# 产品概览统计
+@router.get('/queryStats', response_model=ApiResponse[ProductStats], summary='产品概览统计')
+async def product_stats(current_user: CurrentUser) -> ApiResponse[ProductStats]:
+    total_row = await fetch_one("SELECT COUNT(*) AS total FROM product")
+    total = int(total_row["total"] or 0) if total_row else 0
+
+    on_sale_row = await fetch_one(
+        "SELECT COUNT(*) AS on_sale_count FROM product WHERE status = %s",
+        ["在售"],
+    )
+    on_sale_count = int(on_sale_row["on_sale_count"] or 0) if on_sale_row else 0
+
+    high_risk_row = await fetch_one(
+        "SELECT COUNT(*) AS high_risk_count FROM product WHERE risk_level IN (%s, %s)",
+        ["成长型", "进取型"],
+    )
+    high_risk_count = int(high_risk_row["high_risk_count"] or 0) if high_risk_row else 0
+
+    return ok(
+        ProductStats(
+            total=total,
+            on_sale_count=on_sale_count,
+            high_risk_count=high_risk_count,
+        )
+    )

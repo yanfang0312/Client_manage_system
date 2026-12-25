@@ -1,5 +1,5 @@
 """
-客户接口：分页、增、删、查、改、客户经理选项、统计
+客户接口：分页、增、删、查、改、客户经理下拉查询、统计
 """
 
 from fastapi import APIRouter, HTTPException, Query, status
@@ -239,6 +239,12 @@ async def client_stats(current_user: CurrentUser) -> ApiResponse[ClientStats]:
     )
     manager_count = int(manager_row["manager_count"] or 0) if manager_row else 0
 
+    follow_up_row = await fetch_one(
+        "SELECT COUNT(*) AS follow_up_count FROM client WHERE status = %s",
+        ["待跟进"],
+    )
+    follow_up_count = int(follow_up_row["follow_up_count"] or 0) if follow_up_row else 0
+
     vip_row = await fetch_one(
         "SELECT COUNT(*) AS vip_count FROM client WHERE aum >= %s",
         [VIP_AUM_THRESHOLD],
@@ -249,6 +255,7 @@ async def client_stats(current_user: CurrentUser) -> ApiResponse[ClientStats]:
         total=total,
         total_aum=round(total_aum, 2),
         manager_count=manager_count,
+        follow_up_count=follow_up_count,
         vip_count=vip_count,
     )
     return ok(data)

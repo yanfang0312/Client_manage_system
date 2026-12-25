@@ -64,4 +64,5 @@ class ClientStats(BaseModel):
     total: int
     total_aum: float
     manager_count: int
+    follow_up_count: int
     vip_count: int

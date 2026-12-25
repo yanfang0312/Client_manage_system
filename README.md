@@ -191,6 +191,12 @@ Content-Type: application/json
 | GET | `/api/v1/clients/queryClient/{id}` | 客户详情 | 是 |
 | POST | `/api/v1/clients/modifyClient/{id}` | 修改客户 | 是 |
 | DELETE | `/api/v1/clients/deleteClient/{id}` | 删除客户 | 是 |
+| GET | `/api/v1/products/queryPage` | 产品分页列表（支持搜索/筛选） | 是 |
+| GET | `/api/v1/products/queryStats` | 产品概览统计 | 是 |
+| POST | `/api/v1/products/createProduct` | 新增产品 | 是 |
+| GET | `/api/v1/products/queryProduct/{id}` | 产品详情 | 是 |
+| POST | `/api/v1/products/modifyProduct/{id}` | 修改产品 | 是 |
+| DELETE | `/api/v1/products/deleteProduct/{id}` | 删除产品 | 是 |
 
 客户列表查询参数：`page`、`page_size`、`keyword`（编号/姓名/手机号）、`manager`、`risk_level`。
 
@@ -212,8 +218,8 @@ Content-Type: application/json
 | status | varchar(20) | 客户状态：正常/待跟进 |
 | created_at / updated_at | datetime | 创建 / 更新时间 |
 
-> 说明：为保持简单，金融产品先用逗号分隔的文本保存；后续需要“产品-持仓”明细时，
-> 可新增 `product` 表和关联表，接口与页面再逐步替换。
+> 说明：为保持简单，客户持有产品仍先用逗号分隔的文本保存；产品目录已由 `product` 表维护，
+> 后续需要“产品-持仓”明细时可再新增关联表。
 
 ## 七、前端页面说明
 
@@ -221,7 +227,7 @@ Content-Type: application/json
 - `/dashboard`：工作台，展示客户数、AUM 总额、客户经理数、高净值客户数
 - `/clients`：客户列表，支持关键字搜索、客户经理/风险评级筛选、分页、详情抽屉
 - `/clients/:id/edit`：修改客户页面
-- `/products`：产品管理（前端演示数据，保存在浏览器本地，支持筛选、分页、详情、新增、修改、删除）
+- `/products`：产品管理（已接入后端产品接口，读写 MySQL，支持筛选、分页、详情、新增、修改、删除）
 - 路由守卫：未登录访问业务页会跳转登录；令牌过期时自动清理并提示重新登录
 
 ## 八、常见问题

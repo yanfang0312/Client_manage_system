@@ -74,7 +74,7 @@ CREATE TABLE IF NOT EXISTS `product` (
 -- ============================================================
 CREATE TABLE IF NOT EXISTS `manager` (
   `id` int NOT NULL AUTO_INCREMENT COMMENT '主键，自增',
-  `manager_no` varchar(30) NOT NULL COMMENT '经理编号',
+  `manager_id` varchar(30) NOT NULL COMMENT '经理ID',
   `name` varchar(50) NOT NULL COMMENT '经理姓名',
   `gender` varchar(10) NOT NULL COMMENT '性别',
   `phone` varchar(20) DEFAULT NULL COMMENT '手机号',
@@ -85,7 +85,7 @@ CREATE TABLE IF NOT EXISTS `manager` (
   `created_at` datetime(6) NOT NULL COMMENT '创建时间',
   `updated_at` datetime(6) NOT NULL COMMENT '更新时间',
   PRIMARY KEY (`id`),
-  UNIQUE KEY `manager_no` (`manager_no`),
+  UNIQUE KEY `manager_id` (`manager_id`),
   KEY `idx_manager_name` (`name`),
   KEY `idx_manager_status` (`status`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='客户经理表';

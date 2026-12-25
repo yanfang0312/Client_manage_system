@@ -74,7 +74,7 @@ CREATE_TABLE_STATEMENTS: list[str] = [
     """
     CREATE TABLE IF NOT EXISTS `manager` (
       `id` int NOT NULL AUTO_INCREMENT,
-      `manager_no` varchar(30) NOT NULL,
+      `manager_id` varchar(30) NOT NULL,
       `name` varchar(50) NOT NULL,
       `gender` varchar(10) NOT NULL,
       `phone` varchar(20) DEFAULT NULL,
@@ -85,7 +85,7 @@ CREATE_TABLE_STATEMENTS: list[str] = [
       `created_at` datetime(6) NOT NULL,
       `updated_at` datetime(6) NOT NULL,
       PRIMARY KEY (`id`),
-      UNIQUE KEY `manager_no` (`manager_no`),
+      UNIQUE KEY `manager_id` (`manager_id`),
       KEY `idx_manager_name` (`name`),
       KEY `idx_manager_status` (`status`)
     ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4

@@ -60,3 +60,11 @@ class ProductPage(BaseModel):
     total: int
     page: int
     page_size: int
+
+
+class ProductStats(BaseModel):
+    """产品统计返回结构"""
+
+    total: int
+    on_sale_count: int
+    high_risk_count: int

@@ -1,5 +1,5 @@
 """
-客户经理接口：分页、增、删、查、改、客户经理选项、统计
+客户经理接口：分页查询、增、删、查、改、统计
 """
 
 from fastapi import APIRouter, HTTPException, Query, status
@@ -20,7 +20,7 @@ async def list_managers(
         current_user: CurrentUser,
         page: int = Query(default=1, ge=1, description="页码"),
         page_size: int = Query(default=10, ge=1, le=100, description="每页条数"),
-        keyword: str | None = Query(default=None, description="经理编号 / 姓名 / 手机号 / 邮箱关键字"),
+        keyword: str | None = Query(default=None, description="经理ID / 姓名 / 手机号 / 邮箱关键字"),
         status_filter: str | None = Query(default=None, alias="status", description="经理状态")
 ) -> ApiResponse[ManagerPage]:
 
@@ -29,7 +29,7 @@ async def list_managers(
 
     if keyword and keyword.strip():
         text = f"%{keyword.strip()}%"
-        where.append("(manager_no LIKE %s OR name LIKE %s OR phone LIKE %s OR email LIKE %s )")
+        where.append("(manager_id LIKE %s OR name LIKE %s OR phone LIKE %s OR email LIKE %s )")
         params.extend([text, text, text, text])
 
     if status_filter and status_filter.strip():
@@ -48,7 +48,7 @@ async def list_managers(
     item_rows = await fetch_all(
         "SELECT * FROM manager "
         f"WHERE {where_sql} "
-        "ORDER BY manager_no DESC LIMIT %s OFFSET %s",
+        "ORDER BY manager_id DESC LIMIT %s OFFSET %s",
         [*params, page_size, (page - 1) * page_size]
     )
 
@@ -61,6 +61,8 @@ async def list_managers(
 
     return ok(data)
 
+
+
 # 新增经理
 @router.post(
     "/createManager",
@@ -72,21 +74,21 @@ async def create_manager(
         current_user: CurrentUser,
 ) -> ApiResponse[ManagerOut]:
     existing = await fetch_one(
-        "SELECT id FROM manager WHERE manager_no = %s LIMIT 1",
-        [payload.manager_no]
+        "SELECT id FROM manager WHERE manager_id = %s LIMIT 1",
+        [payload.manager_id]
     )
     if existing is not None:
         raise HTTPException(
             status_code=status.HTTP_409_CONFLICT,
-            detail="经理编号已存在，请更换"
+            detail="经理ID已存在，请更换"
         )
 
     await execute(
         "INSERT INTO manager"
-        "(manager_no, name, gender, phone, email, hire_date, status, remark, created_at, updated_at) "
+        "(manager_id, name, gender, phone, email, hire_date, status, remark, created_at, updated_at) "
         "VALUES (%s, %s, %s, %s, %s, %s, %s, %s, NOW(6), NOW(6))",
         [
-            payload.manager_no,
+            payload.manager_id,
             payload.name,
             payload.gender,
             payload.phone,
@@ -98,10 +100,12 @@ async def create_manager(
     )
 
     row = await fetch_one(
-        "SELECT * FROM manager WHERE manager_no = %s LIMIT 1",
-        [payload.manager_no],
+        "SELECT * FROM manager WHERE manager_id = %s LIMIT 1",
+        [payload.manager_id],
     )
     return ok(ManagerOut.model_validate(row), "新增经理成功")
+
+
 
 # 按id删除经理
 @router.delete(
@@ -133,6 +137,8 @@ async def delete_manager(manager_id: int, current_user: CurrentUser) -> ApiRespo
 
     return ok(ManagerOut.model_validate(row), "删除经理成功")
 
+
+
 # 按id查询经理详情
 @router.get(
     "/queryManager/{manager_id}",
@@ -150,6 +156,9 @@ async def get_manager(manager_id: int, current_user: CurrentUser) -> ApiResponse
 
     return ok(ManagerOut.model_validate(row))
 
+
+
+# 按id查修改经理信息
 @router.post(
     "/modifyManager/{manager_id}",
     response_model=ApiResponse[ManagerOut],
@@ -191,3 +200,42 @@ async def modify_manager(
         [manager_id],
     )
     return ok(ManagerOut.model_validate(row), "修改经理成功")
+
+
+
+# 经理概览统计
+@router.get(
+    "/queryStats",
+    response_model=ApiResponse[ManagerStats],
+    summary="经理概览统计",
+)
+async def manager_stats(current_user: CurrentUser) -> ApiResponse[ManagerStats]:
+    total_row = await fetch_one("SELECT COUNT(*) AS total FROM manager")
+    total = int(total_row["total"] or 0) if total_row else 0
+
+    active_row = await fetch_one(
+        "SELECT COUNT(*) AS active_count FROM manager WHERE status = %s",
+        ["在职"],
+    )
+    active_count = int(active_row["active_count"] or 0) if active_row else 0
+
+    resigned_row = await fetch_one(
+        "SELECT COUNT(*) AS resigned_count FROM manager WHERE status = %s",
+        ["离职"],
+    )
+    resigned_count = int(resigned_row["resigned_count"] or 0) if resigned_row else 0
+
+    disabled_row = await fetch_one(
+        "SELECT COUNT(*) AS disabled_count FROM manager WHERE status = %s",
+        ["停用"],
+    )
+    disabled_count = int(disabled_row["disabled_count"] or 0) if disabled_row else 0
+
+    return ok(
+        ManagerStats(
+            total=total,
+            active_count=active_count,
+            resigned_count=resigned_count,
+            disabled_count=disabled_count,
+        )
+    )

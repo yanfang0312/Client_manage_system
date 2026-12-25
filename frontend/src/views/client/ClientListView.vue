@@ -16,6 +16,7 @@ import {
   deleteClient,
   fetchClients,
   fetchClientDetail,
+  fetchClientStats,
   fetchManagers,
 } from '@/api/client'
 import {
@@ -26,12 +27,20 @@ import {
   parseProducts,
   riskTagType,
 } from '@/utils/format'
-
 const clients = ref([])
 const total = ref(0)
 const loading = ref(false)
 const managers = ref([])
 const router = useRouter()
+
+const clientStats = reactive({
+  total: 0,
+  total_aum: 0,
+  manager_count: 0,
+  follow_up_count: 0,
+  vip_count: 0,
+})
+const statsLoaded = ref(false)
 
 const page = ref(1)
 const pageSize = ref(10)
@@ -127,6 +136,21 @@ async function loadManagers() {
   }
 }
 
+async function loadStats() {
+  try {
+    const data = await fetchClientStats()
+    Object.assign(clientStats, data || {})
+    statsLoaded.value = true
+  } catch {
+    statsLoaded.value = false
+  }
+}
+
+function refreshClientPage() {
+  loadClients()
+  loadStats()
+}
+
 function handleSearch() {
   page.value = 1
   loadClients()
@@ -201,7 +225,7 @@ async function handleDelete(client) {
       drawerVisible.value = false
     }
 
-    await Promise.all([loadClients(), loadManagers()])
+    await Promise.all([loadClients(), loadManagers(), loadStats()])
   } catch {
     // 错误提示由 axios 拦截器统一处理
   }
@@ -255,7 +279,7 @@ async function submitCreate() {
     filters.risk_level = ''
     page.value = 1
 
-    await Promise.all([loadClients(), loadManagers()])
+    await Promise.all([loadClients(), loadManagers(), loadStats()])
   } catch {
     // 错误提示由 axios 拦截器统一处理，弹窗保持打开
   } finally {
@@ -266,6 +290,7 @@ async function submitCreate() {
 onMounted(() => {
   loadClients()
   loadManagers()
+  loadStats()
 })
 </script>
 
@@ -280,9 +305,32 @@ onMounted(() => {
       <div class="page-head__meta">
         <el-button type="primary" :icon="Plus" @click="openCreate">新增客户</el-button>
         <span class="count-pill"><strong>{{ total }}</strong> 位客户</span>
-        <el-button class="refresh-btn" :icon="Refresh" circle aria-label="刷新列表" @click="loadClients" />
+        <el-button class="refresh-btn" :icon="Refresh" circle aria-label="刷新列表" @click="refreshClientPage" />
       </div>
     </header>
+
+    <section class="stat-grid" aria-label="客户概览">
+      <article class="stat-card">
+        <span class="stat-card__label">客户总数</span>
+        <strong class="stat-card__value">{{ statsLoaded ? clientStats.total : '—' }}</strong>
+        <small>全部客户档案</small>
+      </article>
+      <article class="stat-card">
+        <span class="stat-card__label">高净值客户</span>
+        <strong class="stat-card__value stat-card__value--amber">{{ statsLoaded ? clientStats.vip_count : '—' }}</strong>
+        <small>AUM ≥ 1000 万</small>
+      </article>
+      <article class="stat-card">
+        <span class="stat-card__label">待跟进客户</span>
+        <strong class="stat-card__value stat-card__value--indigo">{{ statsLoaded ? clientStats.follow_up_count : '—' }}</strong>
+        <small>需要持续跟进</small>
+      </article>
+      <article class="stat-card">
+        <span class="stat-card__label">AUM 总额</span>
+        <strong class="stat-card__value stat-card__value--green">{{ statsLoaded ? formatAum(clientStats.total_aum) : '—' }}</strong>
+        <small>管理资产规模</small>
+      </article>
+    </section>
 
     <section class="toolbar">
       <div class="toolbar__filters">
@@ -719,6 +767,52 @@ onMounted(() => {
   color: #1d4ed8;
   border-color: #c7d9fb;
   background: #f6f9ff;
+}
+
+.stat-grid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 12px;
+}
+
+.stat-card {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  padding: 15px 18px;
+  border: 1px solid #edf1f7;
+  border-radius: 14px;
+  background: #fff;
+  box-shadow: 0 12px 30px -30px rgba(15, 23, 42, 0.45);
+}
+
+.stat-card__label {
+  font-size: 11px;
+  color: #8492a6;
+}
+
+.stat-card__value {
+  font-size: 24px;
+  font-weight: 650;
+  line-height: 1.2;
+  color: #1d4ed8;
+}
+
+.stat-card__value--green {
+  color: #15803d;
+}
+
+.stat-card__value--indigo {
+  color: #4338ca;
+}
+
+.stat-card__value--amber {
+  color: #b45309;
+}
+
+.stat-card small {
+  font-size: 10px;
+  color: #a3b0c2;
 }
 
 .toolbar {
@@ -1172,6 +1266,10 @@ onMounted(() => {
 }
 
 @media (max-width: 860px) {
+  .stat-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
   .page-head {
     align-items: flex-start;
   }
@@ -1208,6 +1306,10 @@ onMounted(() => {
 }
 
 @media (max-width: 640px) {
+  .stat-grid {
+    grid-template-columns: 1fr;
+  }
+
   .table-card {
     padding: 16px 14px 14px;
   }
