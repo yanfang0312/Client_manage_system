@@ -35,6 +35,12 @@ const routes = [
         meta: { title: '修改客户', activeMenu: '/clients' },
       },
       {
+        path: 'clients/:id/holdings',
+        name: 'ClientHoldings',
+        component: () => import('@/views/client/ClientHoldingsView.vue'),
+        meta: { title: '客户持仓', activeMenu: '/clients' },
+      },
+      {
         path: 'products',
         name: 'Products',
         component: () => import('@/views/product/ProductListView.vue'),

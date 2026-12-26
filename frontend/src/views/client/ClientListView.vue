@@ -45,7 +45,7 @@ const statsLoaded = ref(false)
 const page = ref(1)
 const pageSize = ref(10)
 const keywordInput = ref('')
-const filters = reactive({ manager: '', risk_level: '' })
+const filters = reactive({ manager_id: null, risk_level: '' })
 
 const drawerVisible = ref(false)
 const selectedClient = ref(null)
@@ -60,7 +60,7 @@ const createForm = reactive({
   name: '',
   gender: '男',
   phone: '',
-  manager: '',
+  manager_id: null,
   risk_level: '稳健型',
   aum: 0,
   products: '',
@@ -76,9 +76,8 @@ const createRules = {
     { required: true, message: '请输入客户姓名', trigger: 'blur' },
     { max: 50, message: '客户姓名最多 50 个字符', trigger: 'blur' },
   ],
-  manager: [
-    { required: true, message: '请选择或输入客户经理', trigger: 'change' },
-    { max: 50, message: '客户经理最多 50 个字符', trigger: 'change' },
+  manager_id: [
+    { required: true, message: '请选择客户经理', trigger: 'change' },
   ],
   phone: [
     { max: 20, message: '手机号最多 20 个字符', trigger: 'blur' },
@@ -115,7 +114,7 @@ async function loadClients() {
       page: page.value,
       page_size: pageSize.value,
       keyword: keywordInput.value.trim() || undefined,
-      manager: filters.manager || undefined,
+      manager_id: filters.manager_id || undefined,
       risk_level: filters.risk_level || undefined,
     })
     clients.value = data?.items || []
@@ -158,7 +157,7 @@ function handleSearch() {
 
 function handleReset() {
   keywordInput.value = ''
-  filters.manager = ''
+  filters.manager_id = null
   filters.risk_level = ''
   page.value = 1
   loadClients()
@@ -189,6 +188,10 @@ async function openDetail(client) {
   } finally {
     detailLoading.value = false
   }
+}
+
+function goHoldings(client) {
+  router.push({ name: 'ClientHoldings', params: { id: client.id } })
 }
 
 function goEdit(client) {
@@ -241,7 +244,7 @@ function resetCreateForm() {
     name: '',
     gender: '男',
     phone: '',
-    manager: '',
+    manager_id: null,
     risk_level: '稳健型',
     aum: 0,
     products: '',
@@ -263,7 +266,7 @@ async function submitCreate() {
       name: createForm.name.trim(),
       gender: createForm.gender,
       phone: String(createForm.phone || '').trim() || null,
-      manager: String(createForm.manager || '').trim(),
+      manager_id: createForm.manager_id,
       risk_level: createForm.risk_level,
       aum: Number(createForm.aum) || 0,
       products: String(createForm.products || '').trim(),
@@ -275,7 +278,7 @@ async function submitCreate() {
 
     // 清空筛选、回到第一页，保证刚新增的客户能看到
     keywordInput.value = ''
-    filters.manager = ''
+    filters.manager_id = null
     filters.risk_level = ''
     page.value = 1
 
@@ -344,8 +347,8 @@ onMounted(() => {
           @clear="handleSearch"
         />
 
-        <el-select v-model="filters.manager" placeholder="客户经理" clearable class="filter-select">
-          <el-option v-for="name in managers" :key="name" :label="name" :value="name" />
+        <el-select v-model="filters.manager_id" placeholder="客户经理" clearable class="filter-select">
+          <el-option v-for="manager in managers" :key="manager.manager_id" :label="manager.name" :value="manager.manager_id" />
         </el-select>
 
         <el-select v-model="filters.risk_level" placeholder="风险评级" clearable class="filter-select">
@@ -406,7 +409,7 @@ onMounted(() => {
           </template>
         </el-table-column>
 
-        <el-table-column label="持有产品" min-width="190">
+        <el-table-column label="持有产品" min-width="240">
           <template #default="{ row }">
             <div class="product-cell">
               <el-tag
@@ -422,6 +425,9 @@ onMounted(() => {
                 +{{ extraProductCount(row.products) }}
               </span>
               <span v-if="!row.products" class="product-empty">—</span>
+              <el-button link type="primary" class="product-detail-btn" @click.stop="goHoldings(row)">
+                详情
+              </el-button>
             </div>
           </template>
         </el-table-column>
@@ -525,20 +531,19 @@ onMounted(() => {
           </el-col>
 
           <el-col :span="12">
-            <el-form-item label="客户经理" prop="manager">
+            <el-form-item label="客户经理" prop="manager_id">
               <el-select
-                v-model="createForm.manager"
+                v-model="createForm.manager_id"
                 class="create-select"
                 filterable
-                allow-create
                 default-first-option
-                placeholder="选择或输入客户经理"
+                placeholder="选择客户经理"
               >
                 <el-option
-                  v-for="name in managers"
-                  :key="name"
-                  :label="name"
-                  :value="name"
+                  v-for="manager in managers"
+                  :key="manager.manager_id"
+                  :label="manager.name"
+                  :value="manager.manager_id"
                 />
               </el-select>
             </el-form-item>
@@ -599,6 +604,7 @@ onMounted(() => {
         </el-button>
       </template>
     </el-dialog>
+
 
     <el-drawer
       v-model="drawerVisible"
@@ -733,6 +739,12 @@ onMounted(() => {
 .create-form :deep(.el-select),
 .create-form :deep(.el-input-number) {
   width: 100%;
+}
+
+
+.product-detail-btn {
+  padding: 0;
+  font-size: 10px;
 }
 
 :global(.create-dialog) {

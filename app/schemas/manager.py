@@ -59,6 +59,13 @@ class ManagerPage(BaseModel):
 
 
 # 经理统计接口的返回结构
+class ManagerOption(BaseModel):
+    """经理下拉选项"""
+
+    manager_id: str
+    name: str
+
+
 class ManagerStats(BaseModel):
     total: int
     active_count: int

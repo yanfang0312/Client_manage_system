@@ -24,6 +24,21 @@ export function fetchManagers() {
 export function fetchClientDetail(id) {
   return request.get(`/clients/queryClient/${id}`)
 }
+export function fetchClientHoldings(clientId) {
+  return request.get(`/clients/queryHoldings/${clientId}`)
+}
+
+export function updateClientHolding(clientId, holdingId, data) {
+  return request.post(`/clients/modifyHolding/${clientId}/${holdingId}`, data)
+}
+
+export function createClientHolding(clientId, data) {
+  return request.post(`/clients/createHolding/${clientId}`, data)
+}
+
+export function deleteClientHolding(clientId, holdingId) {
+  return request.delete(`/clients/deleteHolding/${clientId}/${holdingId}`)
+}
 
 /** 删除客户 */
 export function deleteClient(id) {

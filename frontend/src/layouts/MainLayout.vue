@@ -22,12 +22,16 @@ const route = useRoute()
 const router = useRouter()
 const userStore = useUserStore()
 
-// 侧边栏菜单配置
+// 顶部独立菜单
+const topMenuItems = [
+  { path: '/dashboard', title: '工作台', icon: Odometer },
+]
+
+// 侧边栏分组菜单
 const menuGroups = [
   {
     label: '客户经营',
     items: [
-      { path: '/dashboard', title: '工作台', icon: Odometer },
       { path: '/clients', title: '客户管理', icon: User },
       { path: '/products', title: '产品管理', icon: Wallet },
     ],
@@ -117,6 +121,19 @@ onBeforeUnmount(() => {
       </div>
 
       <nav class="sidebar__nav" aria-label="主导航">
+        <el-menu
+          class="side-menu"
+          :default-active="activePath"
+          :collapse="isCollapsed"
+          :collapse-transition="false"
+          router
+        >
+          <el-menu-item v-for="item in topMenuItems" :key="item.path" :index="item.path">
+            <el-icon><component :is="item.icon" /></el-icon>
+            <template #title>{{ item.title }}</template>
+          </el-menu-item>
+        </el-menu>
+
         <template v-for="group in menuGroups" :key="group.label">
           <p v-if="!isCollapsed" class="sidebar__label">{{ group.label }}</p>
           <el-menu

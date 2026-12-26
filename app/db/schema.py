@@ -22,6 +22,27 @@ CREATE_TABLE_STATEMENTS: list[str] = [
     ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4
     """,
 
+    # 经理管理表
+    """
+    CREATE TABLE IF NOT EXISTS `manager` (
+      `id` int NOT NULL AUTO_INCREMENT,
+      `manager_id` varchar(30) NOT NULL,
+      `name` varchar(50) NOT NULL,
+      `gender` varchar(10) NOT NULL,
+      `phone` varchar(20) DEFAULT NULL,
+      `email` varchar(100) DEFAULT NULL,
+      `hire_date` date DEFAULT NULL,
+      `status` varchar(20) NOT NULL DEFAULT '在职',
+      `remark` varchar(500) NOT NULL DEFAULT '',
+      `created_at` datetime(6) NOT NULL,
+      `updated_at` datetime(6) NOT NULL,
+      PRIMARY KEY (`id`),
+      UNIQUE KEY `manager_id` (`manager_id`),
+      KEY `idx_manager_name` (`name`),
+      KEY `idx_manager_status` (`status`)
+    ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4
+    """,
+
     # 客户档案表
     """
     CREATE TABLE IF NOT EXISTS `client` (
@@ -30,7 +51,7 @@ CREATE_TABLE_STATEMENTS: list[str] = [
       `name` varchar(50) NOT NULL,
       `gender` varchar(10) NOT NULL,
       `phone` varchar(20) DEFAULT NULL,
-      `manager` varchar(50) NOT NULL,
+      `manager_id` varchar(30) NOT NULL,
       `risk_level` varchar(20) NOT NULL,
       `aum` decimal(14,2) NOT NULL,
       `products` longtext NOT NULL,
@@ -40,8 +61,9 @@ CREATE_TABLE_STATEMENTS: list[str] = [
       PRIMARY KEY (`id`),
       UNIQUE KEY `client_no` (`client_no`),
       KEY `idx_client_name` (`name`),
-      KEY `idx_client_manager` (`manager`),
-      KEY `idx_client_risk_level` (`risk_level`)
+      KEY `idx_client_risk_level` (`risk_level`),
+      KEY `idx_client_manager_id` (`manager_id`),
+      CONSTRAINT `fk_client_manager` FOREIGN KEY (`manager_id`) REFERENCES `manager` (`manager_id`) ON DELETE RESTRICT
     ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4
     """,
 
@@ -70,24 +92,27 @@ CREATE_TABLE_STATEMENTS: list[str] = [
     ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4
     """,
 
-    # 经理管理表
+    #持仓详情表
     """
-    CREATE TABLE IF NOT EXISTS `manager` (
-      `id` int NOT NULL AUTO_INCREMENT,
-      `manager_id` varchar(30) NOT NULL,
-      `name` varchar(50) NOT NULL,
-      `gender` varchar(10) NOT NULL,
-      `phone` varchar(20) DEFAULT NULL,
-      `email` varchar(100) DEFAULT NULL,
-      `hire_date` date DEFAULT NULL,
-      `status` varchar(20) NOT NULL DEFAULT '在职',
-      `remark` varchar(500) NOT NULL DEFAULT '',
-      `created_at` datetime(6) NOT NULL,
-      `updated_at` datetime(6) NOT NULL,
-      PRIMARY KEY (`id`),
-      UNIQUE KEY `manager_id` (`manager_id`),
-      KEY `idx_manager_name` (`name`),
-      KEY `idx_manager_status` (`status`)
-    ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4
-    """,
+    CREATE TABLE IF NOT EXISTS `client_holding` (
+        `id` int NOT NULL AUTO_INCREMENT,
+        `client_id` int NOT NULL,
+        `product_id` int NOT NULL,
+        `holding_amount` decimal(14,2) NOT NULL DEFAULT 0.00,
+        `buy_date` date DEFAULT NULL,
+        `status` varchar(20) NOT NULL DEFAULT '持有中',
+        `remark` varchar(500) NOT NULL DEFAULT '',
+        `created_at` datetime(6) NOT NULL,
+        `updated_at` datetime(6) NOT NULL,
+        PRIMARY KEY (`id`),
+        UNIQUE KEY `uk_holding_client_product` (`client_id`, `product_id`),
+        KEY `idx_holding_client_id` (`client_id`),
+        KEY `idx_holding_product_id` (`product_id`),
+        CONSTRAINT `fk_holding_client`
+        FOREIGN KEY (`client_id`) REFERENCES `client` (`id`) ON DELETE CASCADE,
+        CONSTRAINT `fk_holding_product`
+        FOREIGN KEY (`product_id`) REFERENCES `product` (`id`) ON DELETE RESTRICT
+    ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+    """
+
 ]

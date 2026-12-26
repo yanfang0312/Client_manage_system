@@ -107,7 +107,7 @@ async def create_manager(
 
 
 
-# 按id删除经理
+# 按自增id删除经理
 @router.delete(
     "/deleteManager/{manager_id}",
     response_model=ApiResponse[ManagerOut],
@@ -125,6 +125,17 @@ async def delete_manager(manager_id: int, current_user: CurrentUser) -> ApiRespo
             detail="经理不存在",
         )
 
+    client_row = await fetch_one(
+        "SELECT COUNT(*) AS total FROM client WHERE manager_id = %s",
+        [row["manager_id"]],
+    )
+    client_total = int(client_row["total"] or 0) if client_row else 0
+    if client_total > 0:
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT,
+            detail="该客户经理名下还有客户，无法删除",
+        )
+
     affected = await execute(
         "DELETE FROM manager WHERE id = %s LIMIT 1",
         [manager_id],
@@ -139,7 +150,7 @@ async def delete_manager(manager_id: int, current_user: CurrentUser) -> ApiRespo
 
 
 
-# 按id查询经理详情
+# 按自增id查询经理详情
 @router.get(
     "/queryManager/{manager_id}",
     response_model=ApiResponse[ManagerOut],
@@ -158,7 +169,7 @@ async def get_manager(manager_id: int, current_user: CurrentUser) -> ApiResponse
 
 
 
-# 按id查修改经理信息
+# 按自增id查修改经理信息
 @router.post(
     "/modifyManager/{manager_id}",
     response_model=ApiResponse[ManagerOut],

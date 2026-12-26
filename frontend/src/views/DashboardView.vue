@@ -1,34 +1,53 @@
 <script setup>
 import { computed, onMounted, reactive, ref } from 'vue'
 import { useRouter } from 'vue-router'
-import { ElMessage } from 'element-plus'
 import {
   ArrowRight,
   Avatar,
+  Bell,
   Coin,
   Medal,
   Refresh,
-  Setting,
   User,
   Wallet,
 } from '@element-plus/icons-vue'
 
 import { fetchClients, fetchClientStats } from '@/api/client'
+import { fetchManagerStats } from '@/api/manager'
+import { fetchProductStats } from '@/api/product'
 import { useUserStore } from '@/stores/user'
 import { formatAum, riskTagType } from '@/utils/format'
 
 const router = useRouter()
 const userStore = useUserStore()
 
-const stats = reactive({
+const clientStats = reactive({
   total: 0,
   total_aum: 0,
   manager_count: 0,
+  follow_up_count: 0,
   vip_count: 0,
 })
-const statsLoaded = ref(false)
+const clientStatsLoaded = ref(false)
+
+const productStats = reactive({
+  total: 0,
+  on_sale_count: 0,
+  high_risk_count: 0,
+})
+const productStatsLoaded = ref(false)
+
+const managerStats = reactive({
+  total: 0,
+  active_count: 0,
+  resigned_count: 0,
+  disabled_count: 0,
+})
+const managerStatsLoaded = ref(false)
+
 const clients = ref([])
 const loadingClients = ref(true)
+const refreshing = ref(false)
 
 const now = new Date()
 const weekdayNames = ['星期日', '星期一', '星期二', '星期三', '星期四', '星期五', '星期六']
@@ -43,67 +62,69 @@ const greeting = computed(() => {
   return '晚上好'
 })
 
-const statCards = computed(() => [
+const kpiCards = computed(() => [
   {
     label: '客户总数',
-    value: statsLoaded.value ? stats.total : '—',
+    value: clientStatsLoaded.value ? clientStats.total : '—',
     unit: '人',
     icon: User,
     tone: 'blue',
     hint: '全部客户档案',
   },
   {
-    label: 'AUM 总额',
-    value: statsLoaded.value ? formatAum(stats.total_aum) : '—',
-    unit: '',
-    icon: Coin,
-    tone: 'gold',
-    hint: '管理资产规模',
-  },
-  {
-    label: '客户经理',
-    value: statsLoaded.value ? stats.manager_count : '—',
-    unit: '人',
-    icon: Avatar,
-    tone: 'indigo',
-    hint: '负责客户维护',
-  },
-  {
     label: '高净值客户',
-    value: statsLoaded.value ? stats.vip_count : '—',
+    value: clientStatsLoaded.value ? clientStats.vip_count : '—',
     unit: '人',
     icon: Medal,
     tone: 'amber',
     hint: 'AUM ≥ 1000 万',
   },
+  {
+    label: '待跟进客户',
+    value: clientStatsLoaded.value ? clientStats.follow_up_count : '—',
+    unit: '人',
+    icon: Bell,
+    tone: 'indigo',
+    hint: '需要持续跟进',
+  },
+  {
+    label: 'AUM 总额',
+    value: clientStatsLoaded.value ? formatAum(clientStats.total_aum) : '—',
+    unit: '',
+    icon: Coin,
+    tone: 'gold',
+    hint: '管理资产规模',
+  },
 ])
 
 const quickActions = [
-  { title: '客户管理', desc: '查看与维护客户档案', icon: User, tone: 'blue', path: '/clients' },
-  { title: '产品管理', desc: '金融产品与配置', icon: Wallet, tone: 'indigo', path: '/products' },
-  { title: '系统设置', desc: '账号、权限与参数', icon: Setting, tone: 'amber', path: '' },
+  {
+    title: '客户管理',
+    desc: '查看与维护客户档案',
+    icon: User,
+    tone: 'blue',
+    path: '/clients',
+  },
+  {
+    title: '产品管理',
+    desc: '维护金融产品目录',
+    icon: Wallet,
+    tone: 'green',
+    path: '/products',
+  },
+  {
+    title: '客户经理',
+    desc: '管理团队与在职状态',
+    icon: Avatar,
+    tone: 'indigo',
+    path: '/managers',
+  },
 ]
 
+const clientTones = ['blue', 'indigo', 'green', 'amber']
+
 function avatarTone(index) {
-  return ['blue', 'indigo', 'green', 'amber'][index % 4]
-}
-
-function handleAction(action) {
-  if (action.path) {
-    router.push(action.path)
-    return
-  }
-  ElMessage.info('该模块正在建设中，敬请期待')
-}
-
-async function loadStats() {
-  try {
-    const data = await fetchClientStats()
-    Object.assign(stats, data || {})
-    statsLoaded.value = true
-  } catch {
-    statsLoaded.value = false
-  }
+  return clientTones[index % clientTones.length]
 }
 
 async function loadClients() {
@@ -118,9 +139,42 @@ async function loadClients() {
   }
 }
 
-function refreshAll() {
-  loadStats()
-  loadClients()
+async function loadClientStats() {
+  try {
+    Object.assign(clientStats, (await fetchClientStats()) || {})
+    clientStatsLoaded.value = true
+  } catch {
+    clientStatsLoaded.value = false
+  }
+}
+
+async function loadProductStats() {
+  try {
+    Object.assign(productStats, (await fetchProductStats()) || {})
+    productStatsLoaded.value = true
+  } catch {
+    productStatsLoaded.value = false
+  }
+}
+
+async function loadManagerStats() {
+  try {
+    Object.assign(managerStats, (await fetchManagerStats()) || {})
+    managerStatsLoaded.value = true
+  } catch {
+    managerStatsLoaded.value = false
+  }
+}
+
+async function refreshAll() {
+  refreshing.value = true
+  await Promise.allSettled([
+    loadClients(),
+    loadClientStats(),
+    loadProductStats(),
+    loadManagerStats(),
+  ])
+  refreshing.value = false
 }
 
 onMounted(refreshAll)
@@ -134,16 +188,16 @@ onMounted(refreshAll)
         <h1>{{ greeting }}，{{ userStore.displayName }}</h1>
         <p>
           今天是 {{ today }}。当前系统共管理
-          <strong>{{ statsLoaded ? stats.total : '—' }}</strong>
+          <strong>{{ clientStatsLoaded ? clientStats.total : '—' }}</strong>
           位客户，AUM 总额
-          <strong>{{ statsLoaded ? formatAum(stats.total_aum) : '—' }}</strong>。
+          <strong>{{ clientStatsLoaded ? formatAum(clientStats.total_aum) : '—' }}</strong>。
         </p>
         <div class="hero__actions">
           <el-button type="primary" @click="router.push('/clients')">
-            查看客户档案
+            客户管理
             <el-icon class="el-icon--right"><ArrowRight /></el-icon>
           </el-button>
-          <el-button class="hero__refresh" @click="refreshAll">
+          <el-button class="hero__refresh" :loading="refreshing" @click="refreshAll">
             <el-icon><Refresh /></el-icon>
             刷新数据
           </el-button>
@@ -155,33 +209,33 @@ onMounted(refreshAll)
         <span class="orbit orbit--inner"></span>
         <span class="art-core"><el-icon :size="38"><Coin /></el-icon></span>
         <span class="float-chip float-chip--one">
-          <strong>{{ statsLoaded ? stats.vip_count : '—' }}</strong>
+          <strong>{{ clientStatsLoaded ? clientStats.vip_count : '—' }}</strong>
           <small>高净值客户</small>
         </span>
         <span class="float-chip float-chip--two">
-          <strong>{{ statsLoaded ? stats.manager_count : '—' }}</strong>
-          <small>客户经理</small>
+          <strong>{{ clientStatsLoaded ? clientStats.follow_up_count : '—' }}</strong>
+          <small>待跟进客户</small>
         </span>
       </div>
     </section>
 
-    <section class="stat-grid" aria-label="数据概览">
-      <article v-for="card in statCards" :key="card.label" class="stat-card">
-        <span class="stat-card__icon" :class="`tone-${card.tone}`">
+    <section class="kpi-grid" aria-label="客户概览">
+      <article v-for="card in kpiCards" :key="card.label" class="kpi-card">
+        <span class="kpi-card__icon" :class="`tone-${card.tone}`">
           <el-icon><component :is="card.icon" /></el-icon>
         </span>
-        <div class="stat-card__body">
-          <span class="stat-card__label">{{ card.label }}</span>
-          <p class="stat-card__value">
+        <div class="kpi-card__body">
+          <span class="kpi-card__label">{{ card.label }}</span>
+          <p class="kpi-card__value">
             {{ card.value }}<small v-if="card.unit">{{ card.unit }}</small>
           </p>
-          <span class="stat-card__hint">{{ card.hint }}</span>
+          <span class="kpi-card__hint">{{ card.hint }}</span>
         </div>
       </article>
     </section>
 
     <div class="content-grid">
-      <section class="panel">
+      <section class="panel clients-panel">
         <header class="panel__head">
           <div>
             <h2>重点客户</h2>
@@ -193,77 +247,131 @@ onMounted(refreshAll)
           </el-button>
         </header>
 
-        <div v-if="loadingClients" class="skeleton-list" aria-hidden="true">
-          <div v-for="index in 5" :key="index" class="skeleton-row">
-            <span class="skeleton skeleton--avatar"></span>
-            <span class="skeleton skeleton--name"></span>
-            <span class="skeleton skeleton--tag"></span>
-            <span class="skeleton skeleton--amount"></span>
-          </div>
+        <div v-loading="loadingClients" class="client-list-wrap">
+          <ul v-if="clients.length" class="client-list">
+            <li v-for="(client, index) in clients" :key="client.id" class="client-row">
+              <span class="client-row__avatar" :class="`tone-${avatarTone(index)}`">
+                {{ client.name.slice(0, 1) }}
+              </span>
+              <div class="client-row__main">
+                <strong>{{ client.name }}</strong>
+                <span>{{ client.client_no }} · {{ client.manager }}</span>
+              </div>
+              <el-tag :type="riskTagType(client.risk_level)" size="small" effect="light" round>
+                {{ client.risk_level }}
+              </el-tag>
+              <span class="client-row__aum">{{ formatAum(client.aum) }}</span>
+            </li>
+          </ul>
+          <el-empty v-else description="暂无客户数据" :image-size="88" />
         </div>
-
-        <ul v-else-if="clients.length" class="client-list">
-          <li v-for="(client, index) in clients" :key="client.id" class="client-row">
-            <span class="client-row__avatar" :class="`tone-${avatarTone(index)}`">
-              {{ client.name.slice(0, 1) }}
-            </span>
-            <div class="client-row__main">
-              <strong>{{ client.name }}</strong>
-              <span>{{ client.client_no }}</span>
-            </div>
-            <span class="client-row__manager">{{ client.manager }}</span>
-            <el-tag :type="riskTagType(client.risk_level)" size="small" effect="light" round>
-              {{ client.risk_level }}
-            </el-tag>
-            <span class="client-row__aum">{{ formatAum(client.aum) }}</span>
-          </li>
-        </ul>
-
-        <el-empty v-else description="暂无客户数据" :image-size="88" />
       </section>
 
-      <aside class="side-column">
-        <section class="panel">
-          <header class="panel__head">
-            <div>
-              <h2>快捷操作</h2>
-              <p>常用功能一键直达</p>
-            </div>
-          </header>
-          <div class="action-grid">
-            <button
-              v-for="action in quickActions"
-              :key="action.title"
-              class="action-card"
-              type="button"
-              @click="handleAction(action)"
-            >
-              <span class="action-card__icon" :class="`tone-${action.tone}`">
-                <el-icon><component :is="action.icon" /></el-icon>
-              </span>
+      <section class="panel quick-panel">
+        <header class="panel__head">
+          <div>
+            <h2>快捷入口</h2>
+            <p>常用功能一键直达</p>
+          </div>
+        </header>
+
+        <div class="quick-list">
+          <button
+            v-for="action in quickActions"
+            :key="action.title"
+            class="quick-action"
+            type="button"
+            @click="router.push(action.path)"
+          >
+            <span class="quick-action__icon" :class="`tone-${action.tone}`">
+              <el-icon><component :is="action.icon" /></el-icon>
+            </span>
+            <span class="quick-action__text">
               <strong>{{ action.title }}</strong>
               <small>{{ action.desc }}</small>
-            </button>
-          </div>
-        </section>
-
-        <section class="notice-card">
-          <span class="notice-card__icon"><el-icon><Medal /></el-icon></span>
-          <div>
-            <strong>合规提示</strong>
-            <p>向客户推荐产品前，请确认风险评级与产品风险等级相匹配，并完成双录留痕。</p>
-          </div>
-        </section>
-
-        <section class="notice-card notice-card--lock">
-          <span class="notice-card__icon"><el-icon><Setting /></el-icon></span>
-          <div>
-            <strong>数据安全</strong>
-            <p>客户信息仅向已登录用户开放，请勿截图外传，离开工位时及时退出系统。</p>
-          </div>
-        </section>
-      </aside>
+            </span>
+            <el-icon class="quick-action__arrow"><ArrowRight /></el-icon>
+          </button>
+        </div>
+      </section>
     </div>
+
+    <div class="overview-grid">
+      <section class="panel overview-panel">
+        <header class="panel__head">
+          <div>
+            <h2>产品目录</h2>
+            <p>产品数量与风险分布</p>
+          </div>
+          <el-button link type="primary" @click="router.push('/products')">
+            查看全部
+            <el-icon class="el-icon--right"><ArrowRight /></el-icon>
+          </el-button>
+        </header>
+
+        <div class="overview-metrics">
+          <article class="overview-metric">
+            <span>产品总数</span>
+            <strong>{{ productStatsLoaded ? productStats.total : '—' }}</strong>
+            <small>全部产品</small>
+          </article>
+          <article class="overview-metric overview-metric--green">
+            <span>在售产品</span>
+            <strong>{{ productStatsLoaded ? productStats.on_sale_count : '—' }}</strong>
+            <small>当前可销售</small>
+          </article>
+          <article class="overview-metric overview-metric--amber">
+            <span>中高风险产品</span>
+            <strong>{{ productStatsLoaded ? productStats.high_risk_count : '—' }}</strong>
+            <small>成长型 / 进取型</small>
+          </article>
+        </div>
+      </section>
+
+      <section class="panel overview-panel">
+        <header class="panel__head">
+          <div>
+            <h2>客户经理团队</h2>
+            <p>人员状态概览</p>
+          </div>
+          <el-button link type="primary" @click="router.push('/managers')">
+            查看全部
+            <el-icon class="el-icon--right"><ArrowRight /></el-icon>
+          </el-button>
+        </header>
+
+        <div class="overview-metrics overview-metrics--four">
+          <article class="overview-metric">
+            <span>经理总数</span>
+            <strong>{{ managerStatsLoaded ? managerStats.total : '—' }}</strong>
+            <small>全部成员</small>
+          </article>
+          <article class="overview-metric overview-metric--green">
+            <span>在职</span>
+            <strong>{{ managerStatsLoaded ? managerStats.active_count : '—' }}</strong>
+            <small>正常在职</small>
+          </article>
+          <article class="overview-metric overview-metric--amber">
+            <span>离职</span>
+            <strong>{{ managerStatsLoaded ? managerStats.resigned_count : '—' }}</strong>
+            <small>已离职</small>
+          </article>
+          <article class="overview-metric overview-metric--muted">
+            <span>停用</span>
+            <strong>{{ managerStatsLoaded ? managerStats.disabled_count : '—' }}</strong>
+            <small>暂停使用</small>
+          </article>
+        </div>
+      </section>
+    </div>
+
+    <section class="notice-card">
+      <span class="notice-card__icon"><el-icon><Medal /></el-icon></span>
+      <div>
+        <strong>合规提示</strong>
+        <p>向客户推荐产品前，请确认风险评级与产品风险等级匹配，并完成双录留痕。</p>
+      </div>
+    </section>
   </div>
 </template>
 
@@ -271,10 +379,9 @@ onMounted(refreshAll)
 .dashboard {
   display: flex;
   flex-direction: column;
-  gap: 20px;
+  gap: 18px;
 }
 
-/* -------------------- Hero -------------------- */
 .hero {
   position: relative;
   display: flex;
@@ -282,7 +389,7 @@ onMounted(refreshAll)
   align-items: center;
   justify-content: space-between;
   gap: 24px;
-  padding: 34px 38px;
+  padding: 32px 36px;
   color: #fff;
   border-radius: 20px;
   background:
@@ -320,7 +427,7 @@ onMounted(refreshAll)
 }
 
 .hero h1 {
-  margin-top: 16px;
+  margin-top: 14px;
   font-size: clamp(24px, 2.2vw, 30px);
   font-weight: 600;
   letter-spacing: -0.02em;
@@ -328,10 +435,10 @@ onMounted(refreshAll)
 
 .hero p {
   max-width: 560px;
-  margin-top: 10px;
+  margin-top: 9px;
   font-size: 13px;
   line-height: 1.85;
-  color: rgba(226, 232, 240, 0.62);
+  color: rgba(226, 232, 240, 0.66);
 }
 
 .hero p strong {
@@ -343,7 +450,7 @@ onMounted(refreshAll)
   display: flex;
   flex-wrap: wrap;
   gap: 10px;
-  margin-top: 22px;
+  margin-top: 20px;
 }
 
 .hero__actions :deep(.el-button) {
@@ -380,9 +487,9 @@ onMounted(refreshAll)
   z-index: 1;
   display: grid;
   flex: none;
-  place-items: center;
   width: 230px;
   height: 170px;
+  place-items: center;
 }
 
 .orbit {
@@ -405,9 +512,9 @@ onMounted(refreshAll)
 
 .art-core {
   display: grid;
-  place-items: center;
   width: 84px;
   height: 84px;
+  place-items: center;
   color: #f0d9a8;
   border: 1px solid rgba(200, 163, 90, 0.3);
   border-radius: 26px;
@@ -460,47 +567,10 @@ onMounted(refreshAll)
   100% {
     transform: translateY(0);
   }
+
   50% {
     transform: translateY(-7px);
   }
-}
-
-/* -------------------- 统计卡 -------------------- */
-.stat-grid {
-  display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
-  gap: 16px;
-}
-
-.stat-card {
-  position: relative;
-  display: flex;
-  overflow: hidden;
-  align-items: flex-start;
-  gap: 14px;
-  padding: 20px;
-  border: 1px solid #edf1f7;
-  border-radius: 16px;
-  background: #fff;
-  box-shadow: 0 12px 32px -30px rgba(15, 23, 42, 0.4);
-  transition:
-    transform 0.22s ease,
-    box-shadow 0.22s ease;
-}
-
-.stat-card:hover {
-  box-shadow: 0 20px 40px -32px rgba(15, 23, 42, 0.4);
-  transform: translateY(-2px);
-}
-
-.stat-card__icon {
-  display: grid;
-  flex: none;
-  place-items: center;
-  width: 42px;
-  height: 42px;
-  font-size: 19px;
-  border-radius: 12px;
 }
 
 .tone-blue {
@@ -509,17 +579,17 @@ onMounted(refreshAll)
 }
 
 .tone-green {
-  color: #059669;
+  color: #15803d;
   background: #e7f8f1;
 }
 
 .tone-indigo {
-  color: #4f46e5;
+  color: #4338ca;
   background: #eeedff;
 }
 
 .tone-amber {
-  color: #d97706;
+  color: #b45309;
   background: #fdf3e3;
 }
 
@@ -528,18 +598,53 @@ onMounted(refreshAll)
   background: #faf3e2;
 }
 
-.stat-card__body {
+.kpi-grid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 14px;
+}
+
+.kpi-card {
+  display: flex;
+  align-items: flex-start;
+  gap: 14px;
+  padding: 18px 20px;
+  border: 1px solid #edf1f7;
+  border-radius: 16px;
+  background: #fff;
+  box-shadow: 0 12px 32px -30px rgba(15, 23, 42, 0.4);
+  transition:
+    transform 0.2s ease,
+    box-shadow 0.2s ease;
+}
+
+.kpi-card:hover {
+  box-shadow: 0 20px 40px -32px rgba(15, 23, 42, 0.4);
+  transform: translateY(-2px);
+}
+
+.kpi-card__icon {
+  display: grid;
+  flex: none;
+  width: 42px;
+  height: 42px;
+  place-items: center;
+  font-size: 19px;
+  border-radius: 12px;
+}
+
+.kpi-card__body {
   display: flex;
   min-width: 0;
   flex-direction: column;
 }
 
-.stat-card__label {
+.kpi-card__label {
   font-size: 11.5px;
   color: #8492a6;
 }
 
-.stat-card__value {
+.kpi-card__value {
   display: flex;
   align-items: baseline;
   gap: 3px;
@@ -551,13 +656,13 @@ onMounted(refreshAll)
   color: #0f172a;
 }
 
-.stat-card__value small {
+.kpi-card__value small {
   font-size: 10.5px;
   font-weight: 400;
   color: #a3b0c2;
 }
 
-.stat-card__hint {
+.kpi-card__hint {
   margin-top: 3px;
   overflow: hidden;
   font-size: 10.5px;
@@ -566,20 +671,19 @@ onMounted(refreshAll)
   white-space: nowrap;
 }
 
-/* -------------------- 内容区 -------------------- */
 .content-grid {
   display: grid;
-  grid-template-columns: minmax(0, 1.55fr) minmax(300px, 0.85fr);
-  align-items: start;
-  gap: 20px;
+  grid-template-columns: minmax(0, 1.55fr) minmax(280px, 0.85fr);
+  align-items: stretch;
+  gap: 18px;
 }
 
 .panel {
-  padding: 22px 24px;
+  padding: 20px;
   border: 1px solid #edf1f7;
-  border-radius: 18px;
+  border-radius: 16px;
   background: #fff;
-  box-shadow: 0 16px 40px -38px rgba(15, 23, 42, 0.4);
+  box-shadow: 0 12px 32px -30px rgba(15, 23, 42, 0.4);
 }
 
 .panel__head {
@@ -587,7 +691,7 @@ onMounted(refreshAll)
   align-items: flex-start;
   justify-content: space-between;
   gap: 12px;
-  margin-bottom: 14px;
+  margin-bottom: 8px;
 }
 
 .panel__head h2 {
@@ -598,25 +702,29 @@ onMounted(refreshAll)
 
 .panel__head p {
   margin-top: 3px;
-  font-size: 11px;
-  color: #94a3b8;
+  font-size: 10.5px;
+  color: #a3b0c2;
 }
 
 .panel__head :deep(.el-button.is-link) {
   padding: 0;
-  font-size: 11.5px;
+  font-size: 11px;
+}
+
+.client-list-wrap {
+  min-height: 260px;
 }
 
 .client-list {
-  display: flex;
-  flex-direction: column;
+  margin-top: 4px;
 }
 
 .client-row {
-  display: flex;
+  display: grid;
+  grid-template-columns: 32px minmax(0, 1fr) auto auto;
   align-items: center;
-  gap: 12px;
-  padding: 11px 2px;
+  gap: 10px;
+  padding: 11px 0;
   border-bottom: 1px solid #f2f5fa;
 }
 
@@ -626,228 +734,225 @@ onMounted(refreshAll)
 
 .client-row__avatar {
   display: grid;
-  flex: none;
+  width: 32px;
+  height: 32px;
   place-items: center;
-  width: 34px;
-  height: 34px;
-  font-size: 12.5px;
+  font-size: 11px;
   font-weight: 600;
-  border-radius: 50%;
+  border-radius: 10px;
 }
 
 .client-row__main {
   display: flex;
   min-width: 0;
-  flex: 1;
   flex-direction: column;
-  line-height: 1.35;
+  gap: 2px;
 }
 
 .client-row__main strong {
   overflow: hidden;
-  font-size: 12.5px;
-  font-weight: 550;
-  color: #1f2937;
+  font-size: 12px;
+  font-weight: 600;
+  color: #0f172a;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
 
 .client-row__main span {
-  margin-top: 1px;
-  font-family: 'SFMono-Regular', Consolas, monospace;
+  overflow: hidden;
   font-size: 10px;
   color: #a3b0c2;
-}
-
-.client-row__manager {
-  overflow: hidden;
-  max-width: 72px;
-  font-size: 11px;
-  color: #64748b;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
 
 .client-row :deep(.el-tag) {
-  flex: none;
-  padding: 0 9px;
   font-size: 10px;
-  border: none;
 }
 
 .client-row__aum {
-  flex: none;
-  width: 84px;
-  font-size: 11.5px;
-  font-weight: 550;
-  color: #1e3a8a;
-  text-align: right;
+  font-size: 12px;
+  font-weight: 600;
+  color: #334155;
+  white-space: nowrap;
 }
 
-.skeleton-list {
+.quick-panel {
   display: flex;
   flex-direction: column;
-  gap: 17px;
-  padding: 8px 2px;
 }
 
-.skeleton-row {
+.quick-list {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: 9px;
+  margin-top: 10px;
+}
+
+.quick-action {
   display: flex;
   align-items: center;
   gap: 12px;
-}
-
-.skeleton {
-  display: block;
-  height: 12px;
-  border-radius: 6px;
-  background: linear-gradient(90deg, #f1f5f9 25%, #e9eef6 37%, #f1f5f9 63%);
-  background-size: 400% 100%;
-  animation: shimmer 1.4s ease infinite;
-}
-
-.skeleton--avatar {
-  width: 34px;
-  height: 34px;
-  border-radius: 50%;
-}
-
-.skeleton--name {
-  width: 96px;
-}
-
-.skeleton--tag {
-  width: 48px;
-  margin-left: auto;
-}
-
-.skeleton--amount {
-  width: 72px;
-}
-
-@keyframes shimmer {
-  0% {
-    background-position: 100% 50%;
-  }
-  100% {
-    background-position: 0 50%;
-  }
-}
-
-.panel :deep(.el-empty) {
-  padding: 28px 0;
-}
-
-.panel :deep(.el-empty__description p) {
-  font-size: 11.5px;
-  color: #a3b0c2;
-}
-
-/* -------------------- 右侧 -------------------- */
-.side-column {
-  display: flex;
-  flex-direction: column;
-  gap: 16px;
-}
-
-.action-grid {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 10px;
-}
-
-.action-card {
-  display: flex;
-  flex-direction: column;
-  align-items: flex-start;
-  padding: 13px;
+  width: 100%;
+  padding: 12px;
+  font: inherit;
   text-align: left;
   cursor: pointer;
-  border: 1px solid #f0f3f9;
+  border: 1px solid #eaf0f8;
   border-radius: 12px;
-  background: #fbfcfe;
+  background: #fbfcff;
   transition:
     border-color 0.2s ease,
     background 0.2s ease,
     transform 0.2s ease;
 }
 
-.action-card:hover {
-  border-color: #dbe6fb;
+.quick-action:hover {
+  border-color: #c7d9fb;
   background: #f6f9ff;
-  transform: translateY(-1px);
+  transform: translateX(2px);
 }
 
-.action-card__icon {
+.quick-action__icon {
   display: grid;
+  flex: none;
+  width: 36px;
+  height: 36px;
   place-items: center;
-  width: 30px;
-  height: 30px;
-  margin-bottom: 9px;
-  font-size: 14px;
-  border-radius: 9px;
+  font-size: 17px;
+  border-radius: 10px;
 }
 
-.action-card strong {
-  font-size: 11.5px;
-  font-weight: 550;
-  color: #334155;
+.quick-action__text {
+  display: flex;
+  min-width: 0;
+  flex: 1;
+  flex-direction: column;
+  gap: 2px;
 }
 
-.action-card small {
-  margin-top: 2px;
-  font-size: 9.5px;
-  line-height: 1.5;
+.quick-action__text strong {
+  font-size: 12px;
+  font-weight: 600;
+  color: #1f2937;
+}
+
+.quick-action__text small {
+  overflow: hidden;
+  font-size: 10px;
   color: #a3b0c2;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.quick-action__arrow {
+  flex: none;
+  font-size: 13px;
+  color: #a3b0c2;
+}
+
+.quick-action:hover .quick-action__arrow {
+  color: #1d4ed8;
+}
+
+.overview-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 18px;
+}
+
+.overview-metrics {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 10px;
+  margin-top: 14px;
+}
+
+.overview-metrics--four {
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+}
+
+.overview-metric {
+  display: flex;
+  min-width: 0;
+  flex-direction: column;
+  gap: 3px;
+  padding: 13px 14px;
+  border: 1px solid #eef3fa;
+  border-radius: 12px;
+  background: #f8fafd;
+}
+
+.overview-metric span {
+  font-size: 10.5px;
+  color: #8492a6;
+}
+
+.overview-metric strong {
+  font-size: 22px;
+  font-weight: 650;
+  line-height: 1.2;
+  color: #0f172a;
+}
+
+.overview-metric small {
+  overflow: hidden;
+  font-size: 9.5px;
+  color: #a3b0c2;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.overview-metric--green strong {
+  color: #15803d;
+}
+
+.overview-metric--amber strong {
+  color: #b45309;
+}
+
+.overview-metric--muted strong {
+  color: #64748b;
 }
 
 .notice-card {
   display: flex;
-  gap: 11px;
-  padding: 15px 17px;
-  border: 1px solid #eef3ff;
+  align-items: flex-start;
+  gap: 10px;
+  padding: 14px 16px;
+  border: 1px solid #f0e3c8;
   border-radius: 14px;
-  background: linear-gradient(140deg, #f5f9ff 0%, #fbfdff 100%);
-}
-
-.notice-card--lock {
-  border-color: #eef1f7;
-  background: #fbfcfe;
+  background: #fffaf0;
 }
 
 .notice-card__icon {
   display: grid;
   flex: none;
+  width: 28px;
+  height: 28px;
   place-items: center;
-  width: 30px;
-  height: 30px;
   font-size: 14px;
-  color: #1d4ed8;
+  color: #a97c33;
   border-radius: 9px;
-  background: #e8f1ff;
-}
-
-.notice-card--lock .notice-card__icon {
-  color: #64748b;
-  background: #f0f3f9;
+  background: #faf0da;
 }
 
 .notice-card strong {
   font-size: 11.5px;
   font-weight: 600;
-  color: #334155;
+  color: #7c5a13;
 }
 
 .notice-card p {
   margin-top: 3px;
   font-size: 10.5px;
   line-height: 1.7;
-  color: #94a3b8;
+  color: #9a7a3e;
 }
 
-/* -------------------- 响应式 -------------------- */
 @media (max-width: 1200px) {
-  .stat-grid {
+  .kpi-grid {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 
@@ -855,14 +960,12 @@ onMounted(refreshAll)
     grid-template-columns: 1fr;
   }
 
-  .side-column {
-    display: grid;
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-    align-items: start;
+  .overview-grid {
+    grid-template-columns: 1fr;
   }
 
-  .side-column .panel {
-    grid-row: span 2;
+  .overview-metrics--four {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 }
 
@@ -876,29 +979,27 @@ onMounted(refreshAll)
   }
 }
 
-@media (max-width: 640px) {
-  .stat-grid {
-    grid-template-columns: 1fr;
-  }
-
-  .side-column {
-    display: flex;
-  }
-
-  .hero h1 {
-    font-size: 22px;
-  }
-
+@media (max-width: 760px) {
   .hero__actions :deep(.el-button) {
     flex: 1;
   }
+}
 
-  .client-row__manager {
-    display: none;
+@media (max-width: 640px) {
+  .kpi-grid {
+    grid-template-columns: 1fr;
   }
 
-  .client-row__aum {
-    width: 72px;
+  .overview-metrics {
+    grid-template-columns: 1fr;
+  }
+
+  .client-row {
+    grid-template-columns: 32px minmax(0, 1fr) auto;
+  }
+
+  .client-row :deep(.el-tag) {
+    display: none;
   }
 }
 </style>

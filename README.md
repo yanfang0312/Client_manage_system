@@ -211,7 +211,7 @@ Content-Type: application/json
 | name | varchar(50) | 客户姓名 |
 | gender | varchar(10) | 性别 |
 | phone | varchar(20) | 手机号 |
-| manager | varchar(50) | 客户经理 |
+| manager_id | varchar(30) | 客户经理业务编号，外键指向 manager.manager_id |
 | risk_level | varchar(20) | 风险评级：保守型/稳健型/平衡型/成长型/进取型 |
 | aum | decimal(14,2) | AUM 资产，单位“元” |
 | products | text | 持有金融产品，英文逗号分隔 |

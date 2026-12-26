@@ -22,7 +22,7 @@ const form = reactive({
   name: '',
   gender: '男',
   phone: '',
-  manager: '',
+  manager_id: null,
   risk_level: '稳健型',
   aum: 0,
   products: '',
@@ -39,9 +39,8 @@ const rules = {
     { required: true, message: '请输入客户姓名', trigger: 'blur' },
     { max: 50, message: '客户姓名最多 50 个字符', trigger: 'blur' },
   ],
-  manager: [
-    { required: true, message: '请选择或输入客户经理', trigger: 'change' },
-    { max: 50, message: '客户经理最多 50 个字符', trigger: 'change' },
+  manager_id: [
+    { required: true, message: '请选择客户经理', trigger: 'change' },
   ],
   phone: [{ max: 20, message: '手机号最多 20 个字符', trigger: 'blur' }],
   products: [{ max: 2000, message: '持有产品最多 2000 个字符', trigger: 'blur' }],
@@ -65,7 +64,7 @@ async function loadClient() {
       name: data.name || '',
       gender: data.gender || '男',
       phone: data.phone || '',
-      manager: data.manager || '',
+      manager_id: data.manager_id || null,
       risk_level: data.risk_level || '稳健型',
       aum: Number(data.aum) || 0,
       products: data.products || '',
@@ -97,7 +96,7 @@ async function handleSave() {
       name: String(form.name || '').trim(),
       gender: form.gender,
       phone: String(form.phone || '').trim() || null,
-      manager: String(form.manager || '').trim(),
+      manager_id: form.manager_id,
       risk_level: form.risk_level,
       aum: Number(form.aum) || 0,
       products: String(form.products || '').trim(),
@@ -181,19 +180,18 @@ onMounted(() => {
           </el-col>
 
           <el-col :span="12">
-            <el-form-item label="客户经理" prop="manager">
+            <el-form-item label="客户经理" prop="manager_id">
               <el-select
-                v-model="form.manager"
+                v-model="form.manager_id"
                 filterable
-                allow-create
                 default-first-option
-                placeholder="选择或输入客户经理"
+                placeholder="选择客户经理"
               >
                 <el-option
-                  v-for="name in managers"
-                  :key="name"
-                  :label="name"
-                  :value="name"
+                  v-for="manager in managers"
+                  :key="manager.manager_id"
+                  :label="manager.name"
+                  :value="manager.manager_id"
                 />
               </el-select>
             </el-form-item>

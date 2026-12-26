@@ -67,6 +67,7 @@ const rules = {
 
 const totalProducts = computed(() => (statsLoaded.value ? stats.total : '—'))
 const onSaleCount = computed(() => (statsLoaded.value ? stats.on_sale_count : '—'))
+const highRiskCount = computed(() => (statsLoaded.value ? stats.high_risk_count : '—'))
 
 async function loadProducts() {
   loading.value = true
@@ -313,6 +314,11 @@ onMounted(() => {
         <span class="stat-card__label">在售产品</span>
         <strong class="stat-card__value stat-card__value--green">{{ onSaleCount }}</strong>
         <small>当前可销售产品</small>
+      </article>
+      <article class="stat-card">
+        <span class="stat-card__label">中高风险产品</span>
+        <strong class="stat-card__value stat-card__value--amber">{{ highRiskCount }}</strong>
+        <small>成长型 / 进取型</small>
       </article>
     </section>
 
@@ -750,7 +756,7 @@ onMounted(() => {
 
 .stat-grid {
   display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
+  grid-template-columns: repeat(3, minmax(0, 1fr));
   gap: 12px;
 }
 
@@ -779,6 +785,10 @@ onMounted(() => {
 
 .stat-card__value--green {
   color: #15803d;
+}
+
+.stat-card__value--amber {
+  color: #b45309;
 }
 
 .stat-card small {
